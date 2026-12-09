@@ -83,7 +83,7 @@ window.EMBEDDED_BLOB=function(u){var i=u.indexOf(",");var m=(u.slice(5,i).split(
 <body>
   <header class="top">
     <div class="logo">G</div>
-    <div class="top-title"><b>행사 이미지 에디터 <em id="appVersion" style="font-style:normal;font-size:10px;color:#fff;background:var(--dark);padding:2px 7px;border-radius:7px;vertical-align:middle">2026-11-02 v5</em></b><span>Excel을 넣으면 모델별 원본에 가격·문구 자동 입력</span></div>
+    <div class="top-title"><b>행사 이미지 에디터 <em id="appVersion" style="font-style:normal;font-size:10px;color:#fff;background:var(--dark);padding:2px 7px;border-radius:7px;vertical-align:middle">2026-12-09 v6</em></b><span>Excel을 넣으면 모델별 원본에 가격·문구 자동 입력</span></div>
     <div id="modePill" class="mode-pill">독립 실행</div>
   </header>
   <main><div class="workspace">
@@ -108,7 +108,7 @@ window.EMBEDDED_BLOB=function(u){var i=u.indexOf(",");var m=(u.slice(5,i).split(
         <div class="naming"><b>서버 자동 연결</b>공백·하이픈·이미지 확장자·대표이미지 접미사는 자동 정리합니다.<br><code>KG270-M5_대표이미지.jpg → KG270-M5</code><br>무결점도 같은 모델 원본을 사용하며, 상품명·출력 파일명에는 무결점을 유지합니다.<br>직접 추가한 파일은 서버 원본보다 우선 적용됩니다.</div>
         <div class="step"><b>행사 정보</b><span class="num">02</span></div>
         <label class="field">행사명 <span class="subtle">· 컴포넌트 혜택가 문구에 반영</span><input id="campaign" class="title-input" type="text" value="G마켓 월첫세일 · 빡세일"></label>
-        <div class="field-grid" style="margin-top:8px"><label class="field">시작일<input id="startDate" type="date" value="2026-08-01"></label><label class="field">종료일<input id="endDate" type="date" value="2026-08-18"></label></div>
+        <label class="field" style="margin-top:8px;flex-direction:row;align-items:center;gap:7px;color:var(--ink);font-weight:800"><input id="dateOn" type="checkbox">이미지에 행사 기간(날짜) 넣기</label><div class="field-grid" id="dateFields" style="margin-top:8px;opacity:.45"><label class="field">시작일<input id="startDate" type="date" value="2026-08-01" disabled></label><label class="field">종료일<input id="endDate" type="date" value="2026-08-18" disabled></label></div>
         <label class="field" style="margin-top:8px">대표 가격 단위<select id="priceUnit"><option value="man">만원</option><option value="won">원</option></select></label>
         <div class="privacy">Excel 가격과 JPG 변환은 브라우저 안에서만 처리합니다. 서버에는 금액 없는 원본만 저장합니다. 편집용 SVG도 별도로 선택할 수 있습니다.</div>
       </div>
@@ -174,6 +174,8 @@ window.EMBEDDED_BLOB=function(u){var i=u.indexOf(",");var m=(u.slice(5,i).split(
     function numberValue(v){if(typeof v==="number"&&Number.isFinite(v))return Math.round(v);const n=Number(String(v??"").replace(/[^\d.-]/g,""));return Number.isFinite(n)?Math.round(n):0}
     const money=v=>`${numberValue(v).toLocaleString("ko-KR")}원`;
     const shortDate=v=>String(v||"").slice(5).replace("-","/");
+    /* 날짜는 기본으로 넣지 않는다 — "행사 기간(날짜) 넣기"를 켤 때만 대표(기간 탭)·쿠폰·PSD 원본 디자인에 그린다 */
+    const dateOn=()=>!!document.getElementById("dateOn")?.checked;
     const cleanHeader=v=>String(v??"").replace(/\s+/g,"").replace(/[()%]/g,"").toLowerCase();
     function findColumn(headers,exact,includes=[]){const cleaned=headers.map(cleanHeader);for(const value of exact){const index=cleaned.indexOf(cleanHeader(value));if(index>=0)return index}for(let index=0;index<cleaned.length;index++)if(includes.every(part=>cleaned[index].includes(cleanHeader(part))))return index;return-1}
     const valueAt=(row,index)=>index>=0?row[index]:null;
@@ -316,7 +318,7 @@ window.EMBEDDED_BLOB=function(u){var i=u.indexOf(",");var m=(u.slice(5,i).split(
       const options={ratio:setting.scale/TYPE_META.representative.scale,color:setting.color,canvasScale:Math.min(width,height)/1000};
       const separator=layout==="notebook"?"~":" ~ ",date=shortDate($("#startDate").value)+separator+shortDate($("#endDate").value);
       return `<g data-psd-layout="${layout}" transform="scale(${width/1000} ${height/1000})">`+
-        psdText(date,profile.date,"date",options)+psdText("최대 혜택가!",profile.title,"title",options)+
+        (dateOn()?psdText(date,profile.date,"date",options):"")+psdText("최대 혜택가!",profile.title,"title",options)+
         psdText(parts.amount+parts.unit,profile.amount,"amount",options)+"</g>";
     }
     /* ═══════ 새 대표이미지 디자인 — 가격 카드 + 쿠폰 % 칩 ═══════
@@ -365,7 +367,7 @@ window.EMBEDDED_BLOB=function(u){var i=u.indexOf(",");var m=(u.slice(5,i).split(
       if(T.sheen)g+=`<g clip-path="url(#mgClip)"><circle cx="${x+CW-40}" cy="${y-30}" r="170" fill="#ffffff" fill-opacity=".10"/><circle cx="${x+40}" cy="${y+CH+60}" r="120" fill="#ffffff" fill-opacity=".06"/></g>`;
       /* 기간 탭 — 카드 윗변에 걸친 알약 */
       const tabSize=22,tabW=mgW(dateText,tabSize)+40,tabH=42,tabX=x+PAD-6,tabY=y-tabH/2;
-      g+=`<rect x="${mgR(tabX)}" y="${mgR(tabY)}" width="${mgR(tabW)}" height="${tabH}" rx="${tabH/2}" fill="${T.tab}"/>`+mgT(tabX+20,tabY+tabH/2+tabSize*.36,dateText,tabSize,T.tabText);
+      if(dateOn())g+=`<rect x="${mgR(tabX)}" y="${mgR(tabY)}" width="${mgR(tabW)}" height="${tabH}" rx="${tabH/2}" fill="${T.tab}"/>`+mgT(tabX+20,tabY+tabH/2+tabSize*.36,dateText,tabSize,T.tabText);
       /* 최종 혜택가 라벨 + 가격 */
       g+=mgT(x+PAD,y+58,"최대 혜택가",labelSize,T.label,T.labelOp<1?` fill-opacity="${T.labelOp}"`:"");
       const amountW=mgW(parts.amount,A);
@@ -507,7 +509,7 @@ window.EMBEDDED_BLOB=function(u){var i=u.indexOf(",");var m=(u.slice(5,i).split(
       if(T.sheen)g+=`<g clip-path="url(#mgClip)"><circle cx="${X+BW-140}" cy="${Y-60}" r="230" fill="#ffffff" fill-opacity=".10"/><circle cx="${X+80}" cy="${Y+BH+90}" r="150" fill="#ffffff" fill-opacity=".06"/></g>`;
       /* 기간 탭 — 띠 윗변에 걸친 알약 */
       const tabSize=24,tabW=mgW(dateText,tabSize)+44,tabH=BAND_TAB_H,tabX=X+PAD-6,tabY=BAND_TAB_TOP;
-      g+=`<rect x="${mgR(tabX)}" y="${tabY}" width="${mgR(tabW)}" height="${tabH}" rx="${tabH/2}" fill="${T.tab}"/>`+mgT(tabX+22,tabY+tabH/2+tabSize*.36,dateText,tabSize,T.tabText);
+      if(dateOn())g+=`<rect x="${mgR(tabX)}" y="${tabY}" width="${mgR(tabW)}" height="${tabH}" rx="${tabH/2}" fill="${T.tab}"/>`+mgT(tabX+22,tabY+tabH/2+tabSize*.36,dateText,tabSize,T.tabText);
       /* 금액 — 세로 가운데, 라벨은 금액과 같은 기준선 */
       const priceBase=Y+BH/2+A*.37;
       g+=mgT(X+PAD,priceBase,labelText,L,T.label,T.labelOp<1?` fill-opacity="${T.labelOp}"`:"");
@@ -537,7 +539,7 @@ window.EMBEDDED_BLOB=function(u){var i=u.indexOf(",");var m=(u.slice(5,i).split(
       return `<g data-psd-layout="coupon" transform="scale(${width/860} ${height/394})">`+
         psdText(amount,amountSpec,"coupon-amount",{...options,ratio:1})+
         psdText("원",{...amountSpec,x:unitX,size:size*unitRatio,tracking:0},"coupon-unit",{...options,ratio:1})+
-        psdText(date,{...common,x:233.490046,y:258.033459,size:153.24695,sx:.107353894,sy:.107353894,face:"medium",color:"#b7b7b7"},"coupon-date",options)+"</g>";
+        (dateOn()?psdText(date,{...common,x:233.490046,y:258.033459,size:153.24695,sx:.107353894,sy:.107353894,face:"medium",color:"#b7b7b7"},"coupon-date",options):"")+"</g>";
     }
     function hasCardDiscount(product){return numberValue(product.cardDiscount)>0}
     function benefitRowsWithoutCard(product,rows){
@@ -690,7 +692,7 @@ window.EMBEDDED_BLOB=function(u){var i=u.indexOf(",");var m=(u.slice(5,i).split(
     $$(".output-bulk").forEach(button=>button.addEventListener("click",()=>{const type=button.dataset.type,rows=categoryProducts(),turnOn=rows.some(({product})=>!product.outputs[type]);rows.forEach(({product})=>product.outputs[type]=turnOn);renderTable();renderPreview()}));
     $("#tableHost").addEventListener("click",event=>{if(event.target.matches("input,select"))return;const row=event.target.closest("tr[data-index]");if(!row)return;state.activeIndex=Number(row.dataset.index);renderTable();renderPreview()});
     $("#tableHost").addEventListener("change",event=>{const row=event.target.closest("tr[data-index]");if(!row)return;const index=Number(row.dataset.index),product=state.products[index];state.activeIndex=index;if(event.target.classList.contains("output-check"))product.outputs[event.target.dataset.type]=event.target.checked;else if(event.target.dataset.field){const field=event.target.dataset.field;product[field]=field==="modelKey"?modelKey(event.target.value):field==="category"?event.target.value:field==="benefitName"?cleanSlug(event.target.value):numberValue(event.target.value);if(field==="modelKey"||field==="category")matchTemplates()}renderCategoryTabs();renderTable();renderPreview()});
-    $$(".tab").forEach(tab=>tab.addEventListener("click",()=>{state.previewType=tab.dataset.type;renderPreview()}));$("#includeOutput").addEventListener("change",event=>{activeProduct().outputs[state.previewType]=event.target.checked;renderTable();renderPreview()});$("#overlayPosition").addEventListener("change",event=>{const value=event.target.value;if(state.previewType==="representative"&&(isModernPromo(value)||isRepresentativePromo(value))){[...state.products,sampleProduct].forEach(product=>product.overlay.representative.position=value)}else activeProduct().overlay[state.previewType].position=value;renderPreview()});[["rateSel","selectionCouponRate"],["rateDup","duplicateCouponRate"],["rateSeller","sellerDuplicateCouponRate"],["rateCard","cardRate"]].forEach(([id,field])=>$(`#${id}`).addEventListener("input",event=>{const v=parseFloat(event.target.value);activeProduct()[field]=Number.isFinite(v)&&v>0?v:0;renderPreview()}));$("#showCoupons").addEventListener("change",renderPreview);$("#auctionCopy").addEventListener("change",updateCounts);$("#modernLayout").addEventListener("change",event=>{state.modernLayout=event.target.value;renderPreview()});$("#bandImgScale").addEventListener("input",event=>{state.bandImgScale=numberValue(event.target.value)/100;renderPreview()});$("#overlayColor").addEventListener("input",event=>{activeProduct().overlay[state.previewType].color=event.target.value;renderPreview()});$("#overlayScale").addEventListener("input",event=>{activeProduct().overlay[state.previewType].scale=numberValue(event.target.value);renderPreview()});["campaign","priceUnit","startDate","endDate"].forEach(id=>$(`#${id}`).addEventListener("input",renderPreview));
+    $$(".tab").forEach(tab=>tab.addEventListener("click",()=>{state.previewType=tab.dataset.type;renderPreview()}));$("#includeOutput").addEventListener("change",event=>{activeProduct().outputs[state.previewType]=event.target.checked;renderTable();renderPreview()});$("#overlayPosition").addEventListener("change",event=>{const value=event.target.value;if(state.previewType==="representative"&&(isModernPromo(value)||isRepresentativePromo(value))){[...state.products,sampleProduct].forEach(product=>product.overlay.representative.position=value)}else activeProduct().overlay[state.previewType].position=value;renderPreview()});[["rateSel","selectionCouponRate"],["rateDup","duplicateCouponRate"],["rateSeller","sellerDuplicateCouponRate"],["rateCard","cardRate"]].forEach(([id,field])=>$(`#${id}`).addEventListener("input",event=>{const v=parseFloat(event.target.value);activeProduct()[field]=Number.isFinite(v)&&v>0?v:0;renderPreview()}));$("#showCoupons").addEventListener("change",renderPreview);$("#auctionCopy").addEventListener("change",updateCounts);$("#modernLayout").addEventListener("change",event=>{state.modernLayout=event.target.value;renderPreview()});$("#bandImgScale").addEventListener("input",event=>{state.bandImgScale=numberValue(event.target.value)/100;renderPreview()});$("#overlayColor").addEventListener("input",event=>{activeProduct().overlay[state.previewType].color=event.target.value;renderPreview()});$("#overlayScale").addEventListener("input",event=>{activeProduct().overlay[state.previewType].scale=numberValue(event.target.value);renderPreview()});["campaign","priceUnit","startDate","endDate"].forEach(id=>$(`#${id}`).addEventListener("input",renderPreview));$("#dateOn").addEventListener("change",event=>{const on=event.target.checked;["startDate","endDate"].forEach(id=>$(`#${id}`).disabled=!on);$("#dateFields").style.opacity=on?"":".45";renderPreview()});
     $("#resetOverlay").addEventListener("click",()=>{activeProduct().overlay[state.previewType]=freshOverlay()[state.previewType];renderPreview()});
     $("#exportFormat").addEventListener("change",updateExportLabels);$("#saveBtn").addEventListener("click",()=>saveCurrent());$("#editCurrentBtn").addEventListener("click",()=>saveCurrent(true));$("#editBatchBtn").addEventListener("click",()=>saveBatch(true));$("#copyBtn").addEventListener("click",copyCurrent);$("#batchBtn").addEventListener("click",()=>saveBatch());
     window.addEventListener("message",event=>{const message=event.data&&event.data.pluginMessage;if(!message)return;if(message.type==="toast")setStatus(message.message);if(message.type==="error")setStatus(message.message,true)});
