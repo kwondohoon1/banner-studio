@@ -1,24 +1,24 @@
 ---
 version: alpha
 name: 배너 스튜디오
-description: "밝은 무채색 편집기 화면: Pretendard, 머리카락 굵기 테두리, 30px 컨트롤, 포인트는 라임 한 가지."
+description: "밝은 베이지 톤 편집기 화면: Pretendard, 머리카락 굵기 테두리, 30px 컨트롤, 포인트는 라임 한 가지."
 colors:
-  background: "#F4F4F2"
+  background: "#F5F5F1"
   surface: "#FFFFFF"
-  surface-subtle: "#FAFAF9"
-  surface-container: "#F4F4F5"
-  surface-container-high: "#E9E9E7"
-  canvas: "#ECECEA"
-  on-surface: "#18181B"
-  on-surface-muted: "#71717A"
-  on-surface-subtle: "#A1A1AA"
-  outline: "#E4E4E1"
-  outline-strong: "#D4D4D0"
-  primary: "#18181B"
-  primary-hover: "#2E2E33"
+  surface-subtle: "#FBFBF8"
+  surface-container: "#F0F1EB"
+  surface-container-high: "#E7E8E2"
+  canvas: "#EEF0E8"
+  on-surface: "#171814"
+  on-surface-muted: "#777970"
+  on-surface-subtle: "#A9ABA2"
+  outline: "#DEDFD8"
+  outline-strong: "#CFD1C9"
+  primary: "#20221D"
+  primary-hover: "#34362F"
   on-primary: "#FFFFFF"
   accent: "#DFFF43"
-  accent-soft: "#F3FBCB"
+  accent-soft: "#EFFFB7"
   danger: "#D94B4B"
   guide: "#FF2D78"
 typography:
@@ -59,9 +59,9 @@ spacing:
   xl: 24px
   control-height: 30px
 shadow:
-  sm: "0 1px 2px rgba(24,24,27,.06)"
-  md: "0 8px 24px rgba(24,24,27,.08)"
-  lg: "0 24px 60px rgba(24,24,27,.18)"
+  sm: "0 1px 2px rgba(25,27,22,.06)"
+  md: "0 8px 24px rgba(25,27,22,.08)"
+  lg: "0 24px 60px rgba(25,27,22,.18)"
 components:
   button:
     backgroundColor: "{colors.surface}"
@@ -85,7 +85,7 @@ components:
     backgroundColor: "{colors.surface}"
     border: "1px solid {colors.outline}"
     rounded: "{rounded.md}"
-    focusRing: "0 0 0 3px rgba(24,24,27,.08)"
+    focusRing: "0 0 0 3px rgba(38,40,35,.08)"
   segmented:
     trackColor: "{colors.surface-container}"
     selectedColor: "{colors.surface}"
@@ -100,22 +100,22 @@ components:
 
 ## 개요
 
-배너 스튜디오는 **작업물이 주인공인 편집기**입니다. 화면 틀은 흰색·회색 무채색으로 물러나 있고, 색은 캔버스 안의 배너가 씁니다.
-기능은 색이 아니라 **명암**으로 구분합니다. 주요 버튼은 거의 검정(#18181B), 나머지는 흰 바탕에 머리카락 굵기 테두리입니다.
+배너 스튜디오는 **작업물이 주인공인 편집기**입니다. 화면 틀은 흰색과 옅은 베이지로 물러나 있고, 색은 캔버스 안의 배너가 씁니다.
+기능은 색이 아니라 **명암**으로 구분합니다. 주요 버튼은 거의 검정(#20221D), 나머지는 흰 바탕에 머리카락 굵기 테두리입니다.
 브랜드 색은 **라임(#DFFF43)** 하나이며, 제목 배지·선택 표시·선택 핸들에만 씁니다.
 
 형식은 [awesome-design-md](https://github.com/topics/awesome-design-md)의 DESIGN.md를 따랐습니다. 맨 위 YAML이 기준값이고, `index.html`의 `:root` 변수가 이 값을 그대로 씁니다.
 
 ## 색
 
-- **Background (#F4F4F2):** 앱 바탕.
-- **Surface (#FFFFFF):** 상단바, 좌우 패널, 버튼, 입력칸.
-- **Surface Container (#F4F4F5):** 마우스 올림, 세그먼트 컨트롤 바탕.
-- **Canvas (#ECECEA):** 플러그인 패널 바탕. 캔버스 바둑판은 #E9E9E7/#F3F3F1.
-- **On Surface (#18181B):** 본문 글자, 주요 버튼.
-- **Muted (#71717A) / Subtle (#A1A1AA):** 보조 글자, 안내문.
-- **Outline (#E4E4E1) / Outline Strong (#D4D4D0):** 테두리 기본 / 마우스 올림.
-- **Accent (#DFFF43) / Accent Soft (#F3FBCB):** 선택 강조. 넓은 면에는 Soft만 씁니다.
+- **Background (#F5F5F1):** 앱 바탕, 상단바(96% 불투명).
+- **Surface (#FFFFFF):** 좌우 패널, 버튼, 입력칸.
+- **Surface Container (#F0F1EB):** 마우스 올림, 세그먼트 컨트롤 바탕.
+- **Canvas (#EEF0E8):** 플러그인 패널 바탕. 캔버스 바둑판은 #E4E6DC/#F1F2EC.
+- **On Surface (#171814):** 본문 글자.
+- **Muted (#777970) / Subtle (#A9ABA2):** 보조 글자, 안내문.
+- **Outline (#DEDFD8) / Outline Strong (#CFD1C9):** 테두리 기본 / 마우스 올림.
+- **Accent (#DFFF43) / Accent Soft (#EFFFB7):** 선택 강조. 넓은 면에는 Soft만 씁니다.
 - **Danger (#D94B4B):** 삭제, 오류.
 - 레이어 태그 색(TEXT 남색·RECT 청록·IMAGE 주황·원 초록)은 종류 구분용이라 그대로 둡니다.
 
@@ -137,7 +137,7 @@ components:
 - **버튼:** 흰 바탕 + Outline 테두리. 마우스를 올리면 Surface Container 바탕 + Outline Strong 테두리. 주요/켜짐 상태는 검정 바탕 흰 글자.
 - **드롭다운(카테고리·플러그인):** 버튼과 같은 높이·모서리, 오른쪽에 꺾쇠.
 - **입력칸:** 포커스 시 테두리 검정 + 3px 옅은 링.
-- **세그먼트(정렬 등):** 회색 트랙 안에서 고른 칸만 흰색으로 떠오릅니다.
+- **세그먼트(정렬 등):** 베이지 트랙 안에서 고른 칸만 흰색으로 떠오릅니다.
 - **레이어 목록:** 둥근 행(6px). 선택하면 Accent Soft 바탕에 왼쪽 라임 막대.
 - **토스트:** 검정 바탕 흰 글자. 오류는 흰 바탕 빨간 글자.
 

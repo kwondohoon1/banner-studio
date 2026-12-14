@@ -4,14 +4,13 @@
 <meta charset="utf-8" />
 <title>출시 배너 세트 메이커 (마켓 템플릿)</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-<style>html{accent-color:#18181b}
-
+<style>html{accent-color:#20221d}
   /* 디자인 시스템: renderer.html(Layer Lab) 라이트 테마 토큰/클래스 재사용 */
-  :root{--bg:#f4f4f2;--panel:#fff;--ink:#18181b;--muted:#71717a;--line:#e4e4e1;--lime:#dfff43;--dark:#18181b;--shadow:0 16px 42px rgba(24,24,27,.11)}
+  :root{--bg:#f5f5f1;--panel:#fff;--ink:#171814;--muted:#777970;--line:#dedfd8;--lime:#dfff43;--dark:#20221d;--shadow:0 16px 42px rgba(25,27,22,.11)}
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--ink);font:12px Pretendard,"Noto Sans KR",Inter,'Apple SD Gothic Neo','Malgun Gothic',Arial,sans-serif;letter-spacing:-.2px}
   .app{padding-bottom:28px}
-  .top{height:58px;padding:0 16px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:30;background:rgba(255,255,255,.96);border-bottom:1px solid var(--line)}
+  .top{height:58px;padding:0 16px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:30;background:rgba(245,245,241,.96);border-bottom:1px solid var(--line)}
   .brand{display:flex;gap:10px;align-items:center}
   .logo{width:31px;height:31px;border-radius:8px;background:var(--dark);color:var(--lime);display:grid;place-items:center;font-weight:950;font-size:11px;letter-spacing:-.5px}
   .brand b{display:block;font-size:14px}
@@ -22,20 +21,20 @@
   .intro p{color:var(--muted);line-height:1.5;margin:0}
   .step{margin:18px 0 8px;display:flex;justify-content:space-between;align-items:center}
   .step b{font-size:12px}
-  .num{font-size:9px;border-radius:99px;background:#e9e9e7;color:#71717a;padding:3px 7px;letter-spacing:.6px}
+  .num{font-size:9px;border-radius:99px;background:#e7e8e2;color:#85877e;padding:3px 7px;letter-spacing:.6px}
   label{display:block;font-size:9px;color:var(--muted);font-weight:700;margin:11px 0 5px;letter-spacing:.3px}
-  .title-input{width:100%;border:1px solid #d4d4d0;border-radius:12px;background:#fff;padding:11px 12px;font-size:13px;font-weight:700;color:var(--ink);outline:none;font-family:inherit}
-  .title-input:focus{border-color:#18181b;box-shadow:0 0 0 3px rgba(24,24,27,.07)}
-  .brief{width:100%;border:1px solid #d4d4d0;border-radius:12px;background:#fff;padding:12px;resize:vertical;outline:none;font:12px/1.55 inherit;color:var(--ink)}
-  .brief:focus{border-color:#18181b;box-shadow:0 0 0 3px rgba(24,24,27,.07)}
-  .upload{border:1px dashed #c4c4c0;border-radius:12px;background:#fafaf9;padding:12px;display:flex;gap:10px;align-items:center;cursor:pointer}
-  .upload i{width:34px;height:34px;border-radius:8px;background:#efefed;display:grid;place-items:center;font-style:normal;font-size:18px}
+  .title-input{width:100%;border:1px solid #cfd1c9;border-radius:12px;background:#fff;padding:11px 12px;font-size:13px;font-weight:700;color:var(--ink);outline:none;font-family:inherit}
+  .title-input:focus{border-color:#6f7268;box-shadow:0 0 0 3px rgba(38,40,35,.07)}
+  .brief{width:100%;border:1px solid #cfd1c9;border-radius:12px;background:#fff;padding:12px;resize:vertical;outline:none;font:12px/1.55 inherit;color:var(--ink)}
+  .brief:focus{border-color:#6f7268;box-shadow:0 0 0 3px rgba(38,40,35,.07)}
+  .upload{border:1px dashed #bfc1b8;border-radius:12px;background:#fbfbf8;padding:12px;display:flex;gap:10px;align-items:center;cursor:pointer}
+  .upload i{width:34px;height:34px;border-radius:8px;background:#eaebe5;display:grid;place-items:center;font-style:normal;font-size:18px}
   .upload b{display:block;font-size:11px}
   .upload span{display:block;font-size:9px;color:var(--muted);margin-top:3px}
   .check{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--ink);margin:9px 2px 0;font-weight:600}
   .check input{width:16px;height:16px;accent-color:var(--dark)}
   .hint{font-size:9px;color:var(--muted);margin-top:6px;line-height:1.5}
-  .primary{width:100%;border:0;border-radius:12px;background:var(--dark);color:#fff;padding:13px;font-weight:850;cursor:pointer;box-shadow:0 8px 20px rgba(24,24,27,.14);margin-top:16px}
+  .primary{width:100%;border:0;border-radius:12px;background:var(--dark);color:#fff;padding:13px;font-weight:850;cursor:pointer;box-shadow:0 8px 20px rgba(30,32,27,.14);margin-top:16px}
   .primary:disabled{opacity:.55}
   .primary i{font-style:normal;color:var(--lime);margin-right:6px}
   /* 3D 배경 스타일 그리드 */
@@ -46,15 +45,15 @@
   .sceneItem span{font-size:9px;color:var(--muted);margin-top:4px;display:block}
   .linkList{display:flex;flex-direction:column;gap:6px;margin-top:5px}
   .linkList a{display:block;border:1px solid var(--line);border-radius:8px;padding:9px 10px;font-size:11px;color:var(--ink);text-decoration:none;background:#fff}
-  .linkList a:hover{border-color:var(--dark);background:#fafaf9}
+  .linkList a:hover{border-color:var(--dark);background:#fbfbf8}
   /* 배너 세트 카드 그리드 — 셀 폭에 맞춰 SVG 축소(가로 스크롤 없음) */
   .setblock{margin-top:6px}
   .tplGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
-  .tplCard{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:10px;box-shadow:0 10px 24px rgba(24,24,27,.06)}
+  .tplCard{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:10px;box-shadow:0 10px 24px rgba(25,27,22,.06)}
   .tplCard .head{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px}
   .tplCard .head b{font-size:11px;line-height:1.2}
   .tplCard .head span{font-size:9px;color:var(--muted);white-space:nowrap}
-  .tplCard .cnvBox{background:repeating-conic-gradient(#efefed 0% 25%,#f4f4f5 0% 50%) 50%/14px 14px;border-radius:8px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+  .tplCard .cnvBox{background:repeating-conic-gradient(#e4e6dc 0% 25%,#f1f2ec 0% 50%) 50%/14px 14px;border-radius:8px;display:flex;align-items:center;justify-content:center;overflow:hidden}
   .tplCard .cnvBox svg{width:100%;height:auto;max-width:100%;display:block}
   .tplCard .cnvBox canvas{max-width:100%;display:block}
   .tplCard button{margin-top:8px;width:100%;background:#fff;border:1px solid var(--line);border-radius:8px;color:var(--ink);font-size:11px;font-weight:800;padding:9px;cursor:pointer}
