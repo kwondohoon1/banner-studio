@@ -42,6 +42,7 @@
   .spacer{flex:1}
   .pluginTabs{display:flex;gap:6px;flex-wrap:wrap;flex:1 1 100%;min-width:0;max-height:132px;overflow-y:auto;align-content:flex-start;padding:2px 0}
   .pluginTabs .tb{padding:6px 9px;font-size:12px}
+  .pluginTabs .pluginSel{min-width:170px}
   /* 플러그인 카테고리 — 탭 줄 맨 앞 드롭다운 */
   .pluginTabs .pluginCat{flex:none;width:auto;min-width:0;max-width:none;margin:0}
   .pluginCat{appearance:none;-webkit-appearance:none;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23171814' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 10px center;
@@ -199,9 +200,6 @@
   .pluginDockTop span{display:block;margin-top:2px;color:var(--muted);font-size:10.5px}
   .iconBtn{width:30px;height:30px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--text);font-size:17px;line-height:1;cursor:pointer}
   .iconBtn:hover{border-color:#bfc1b8;background:#fbfbf8}
-  .pluginList{display:flex;gap:7px;padding:10px 12px;border-bottom:1px solid var(--line);background:var(--panel2);overflow:auto}
-  .pluginItem{border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--muted);padding:8px 10px;font-size:12px;font-weight:800;white-space:nowrap;cursor:pointer}
-  .pluginItem.active{background:var(--accent);border-color:var(--accent);color:#fff}
   .pluginHost{min-height:0;padding:10px;background:var(--surface)}
   .pluginHost iframe{width:100%;height:100%;border:1px solid var(--line);border-radius:12px;background:#f5f5f1;box-shadow:var(--shadow)}
   @media (max-width:1180px){
@@ -333,7 +331,6 @@
         </div>
         <button class="iconBtn" id="closePlugin" aria-label="플러그인 닫기">×</button>
       </div>
-      <div class="pluginList" id="pluginList"></div>
       <div class="pluginHost" id="pluginHost"></div>
     </aside>
   </div>
@@ -462,24 +459,33 @@ function renderPluginTabs() {
   wrap.innerHTML = "";
   renderPluginCats(wrap);
   const open = $("workspace").classList.contains("plugins-open");
-  visiblePlugins().forEach(plugin => {
-    const btn = document.createElement("button");
-    btn.className = "tb" + (open && pluginState.active === plugin.id ? " active" : "");
-    btn.textContent = plugin.title;
-    btn.title = plugin.description || plugin.title;
-    btn.onclick = () => {
-      if (open && pluginState.active === plugin.id) closePlugin();
-      else openPlugin(plugin.id);
-    };
-    if (plugin.custom) {
-      const x = document.createElement("span");
-      x.textContent = "✕"; x.style.cssText = "margin-left:6px;opacity:.55;font-size:10px";
-      x.title = "이 플러그인 제거";
-      x.onclick = (e) => { e.stopPropagation(); removeCustomPlugin(plugin.id); };
-      btn.appendChild(x);
-    }
-    wrap.appendChild(btn);
+  const active = open ? pluginState.active : "";
+  const sel = document.createElement("select");
+  sel.className = "pluginCat pluginSel";
+  sel.title = "플러그인 선택";
+  sel.setAttribute("aria-label", "플러그인 선택");
+  const none = document.createElement("option");
+  none.value = ""; none.textContent = "플러그인 선택";
+  sel.appendChild(none);
+  const list = visiblePlugins();
+  // 다른 카테고리로 바꿨어도 열려 있는 플러그인은 목록에 남겨 둠
+  const activeP = active && EDITOR_PLUGINS.find(p => p.id === active);
+  (activeP && !list.includes(activeP) ? [activeP].concat(list) : list).forEach(plugin => {
+    const o = document.createElement("option");
+    o.value = plugin.id; o.textContent = plugin.title;
+    o.title = plugin.description || plugin.title;
+    sel.appendChild(o);
   });
+  sel.value = activeP ? active : "";
+  sel.onchange = () => { if (sel.value) openPlugin(sel.value); else closePlugin(); };
+  wrap.appendChild(sel);
+  if (activeP && activeP.custom) {
+    const x = document.createElement("button");
+    x.className = "tb"; x.textContent = "✕ 임시 플러그인 제거";
+    x.title = "이 임시 플러그인 제거";
+    x.onclick = () => removeCustomPlugin(activeP.id);
+    wrap.appendChild(x);
+  }
 }
 // 누구나 HTML 파일을 골라 "임시" 플러그인으로 추가 (이 브라우저에만 저장 · 코드/모두에게 반영 아님)
 function addPlugin() {
@@ -521,17 +527,7 @@ function showToast(message, error = false) {
   showToast._timer = setTimeout(() => { toast.className = "editorToast"; }, 2600);
 }
 
-function renderPluginList() {
-  const list = $("pluginList");
-  list.innerHTML = "";
-  visiblePlugins().forEach(plugin => {
-    const btn = document.createElement("button");
-    btn.className = "pluginItem" + (pluginState.active === plugin.id ? " active" : "");
-    btn.textContent = plugin.title;
-    btn.onclick = () => openPlugin(plugin.id);
-    list.appendChild(btn);
-  });
-}
+function renderPluginList() { /* 오른쪽 패널 버튼 목록은 없앰 — 상단 드롭다운으로 선택 */ }
 
 // 플러그인마다 iframe을 유지(전환해도 입력·상태 보존) — 보이는 것만 표시
 function pluginFrameFor(id) {
