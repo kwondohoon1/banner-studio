@@ -32,6 +32,17 @@ banner-studio/
 - **정식 등록**: `plugins/`에 파일 추가 + `plugins/plugins.json`에 한 줄.
 - 자세한 계약과 **새 플러그인 생성용 조건 프롬프트**는 [`PLUGIN_SPEC.md`](PLUGIN_SPEC.md).
 
+## AI 스킬 (Claude · Codex)
+
+배너 스튜디오 규칙(플러그인 계약·편집 가능한 SVG·폰트·화면 디자인·검사 스크립트)을 AI 스킬로 묶어 두었다. 설치하면 "○○ 배너 만들어줘"라고 했을 때 먼저 있는 플러그인에서 찾아 안내하고, 없으면 플러그인 제작을 제안해 규칙에 맞게 만든다.
+
+- Claude Code: `/plugin marketplace add kwondohoon1/banner-studio` → `/plugin install banner-studio@banner-studio`
+- Codex: `$skill-installer install https://github.com/kwondohoon1/banner-studio/tree/main/skills/banner-studio`
+- 어느 도구든: `npx skills add kwondohoon1/banner-studio -g`
+- claude.ai: [banner-studio.zip](https://github.com/kwondohoon1/banner-studio/releases/download/skill/banner-studio.zip)을 스킬 업로드
+
+자세한 내용은 [`skills/README.md`](skills/README.md).
+
 ## 로컬 실행
 
 `fetch`(매니페스트)가 `file://`에서 막히므로 간단한 서버로 연다:

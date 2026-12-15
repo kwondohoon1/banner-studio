@@ -1,0 +1,28 @@
+# skills/banner-studio 가 바뀌면 claude.ai 업로드용 ZIP을 만들어
+# 릴리스 'skill'의 banner-studio.zip 으로 올린다(항상 최신 한 개).
+# 받는 주소: https://github.com/kwondohoon1/banner-studio/releases/download/skill/banner-studio.zip
+name: skill-zip
+on:
+  push:
+    branches: [main]
+    paths: ["skills/**", ".github/workflows/skill-zip.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  zip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: ZIP 만들기 (폴더째로 — claude.ai는 ZIP 안 최상위에 banner-studio/ 폴더가 있어야 함)
+        run: |
+          cd skills
+          zip -r ../banner-studio.zip banner-studio -x '*/_check/*' '*/__pycache__/*'
+          cd .. && unzip -l banner-studio.zip
+      - name: 릴리스 'skill'에 올리기
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view skill >/dev/null 2>&1 || gh release create skill --title "banner-studio 스킬 (최신)" \
+            --notes "claude.ai 스킬 관리 화면(사용자 지정 → 스킬 → 추가 → 스킬 업로드)에 banner-studio.zip 을 그대로 올리면 됩니다. skills/banner-studio 가 바뀔 때마다 자동으로 새 ZIP으로 바뀝니다." --latest=false
+          gh release upload skill banner-studio.zip --clobber

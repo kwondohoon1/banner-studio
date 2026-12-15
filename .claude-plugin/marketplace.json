@@ -1,0 +1,20 @@
+{
+  "name": "banner-studio",
+  "owner": { "name": "kwondohoon1" },
+  "metadata": {
+    "description": "배너 스튜디오(kwondohoon1.github.io/banner-studio) 플러그인·배너 SVG 제작 스킬"
+  },
+  "plugins": [
+    {
+      "name": "banner-studio",
+      "source": "./skills",
+      "description": "배너 스튜디오 에디터에 붙는 배너 생성 플러그인(단일 HTML)과 편집 가능한 배너 SVG를 만들고 고치는 스킬",
+      "version": "1.0.0",
+      "author": { "name": "kwondohoon1" },
+      "homepage": "https://kwondohoon1.github.io/banner-studio/",
+      "repository": "https://github.com/kwondohoon1/banner-studio",
+      "keywords": ["banner", "svg", "배너", "banner-studio"],
+      "skills": ["./banner-studio"]
+    }
+  ]
+}

@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>새 배너</title>
+<!-- UI 폰트(Pretendard). 배너 폰트는 아래 스크립트의 FONT_CSS 한 곳에서 관리한다. -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css">
+<style>
+html{accent-color:#20221d}
+:root{--bg:#f5f5f1;--panel:#fff;--ink:#171814;--muted:#777970;--line:#dedfd8;--lime:#dfff43;--dark:#20221d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:12px Pretendard,"Noto Sans KR",Arial,sans-serif;letter-spacing:-.2px}
+.top{height:58px;padding:0 16px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:30;background:rgba(245,245,241,.96);border-bottom:1px solid var(--line)}
+.logo{width:31px;height:31px;border-radius:8px;background:var(--dark);color:var(--lime);display:grid;place-items:center;font-weight:950}
+.top b{font-size:14px}.top small{font-size:9px;color:var(--muted);display:block;letter-spacing:.4px}
+main{padding:16px;max-width:520px}
+.step{margin:18px 0 8px;display:flex;justify-content:space-between;align-items:center}.step b{font-size:12px}
+.num{font-size:9px;border-radius:99px;background:#e7e8e2;color:#85877e;padding:3px 7px;letter-spacing:.6px}
+label.lb{display:block;margin:10px 0 5px;color:#5b5d54;font-weight:700}
+input[type=text],textarea{width:100%;border:1px solid #cfd1c9;border-radius:12px;background:#fff;padding:11px 12px;font:inherit;outline:none}
+input[type=text]:focus,textarea:focus{border-color:#6f7268}
+textarea{resize:vertical;min-height:64px;line-height:1.5}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.row .lb2{width:64px;color:#5b5d54;font-weight:700}
+input[type=color]{width:38px;height:32px;border:1px solid #cfd1c9;border-radius:8px;background:#fff;cursor:pointer}
+.imgbox{display:grid;place-items:center;margin-top:8px;border:1px dashed #bfc1b8;border-radius:12px;background:#fbfbf8 center/contain no-repeat;min-height:130px;cursor:pointer;color:#a9aba2;font-size:13px;text-align:center;padding:12px;line-height:1.5}
+.imgbox.has{border-style:solid;border-color:#cfd1c9;color:transparent}
+label.chk{display:flex;align-items:center;gap:6px;font-weight:700;color:#4f5148;cursor:pointer}
+label.chk input{width:16px;height:16px;margin:0}
+.ghost{border:1px solid #cfd1c9;background:#fff;border-radius:8px;padding:9px 12px;font:inherit;font-weight:700;cursor:pointer;color:#4f5148}
+.hint{font-size:10px;color:var(--muted);margin-top:6px;line-height:1.55}
+.primary{width:100%;margin-top:18px;border:0;border-radius:12px;background:var(--dark);color:#fff;padding:14px;font-weight:850;cursor:pointer;box-shadow:0 8px 20px rgba(30,32,27,.14)}
+.status{display:none;margin-top:12px;padding:10px;border-radius:8px;background:#efffb7;color:#39430f;font-size:11px;line-height:1.45}.status.show{display:block}
+.status.err{background:#ffe1dc;color:#7a2318}
+.preview-shell{background:#d9dbd4;border-radius:12px;padding:8px;margin-top:14px}
+.preview-shell svg{width:100%;height:auto;max-width:100%;display:block;background:#fff;border-radius:8px}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="logo">B</div>
+  <div><b>새 배너</b><small>문구·이미지를 넣으면 바로 미리보기 · 에디터로 보내 다듬기</small></div>
+</header>
+<main>
+  <div class="step"><b>문구</b><span class="num">01 TEXT</span></div>
+  <label class="lb" for="title">제목</label>
+  <input id="title" type="text" value="12월 특가 기획전">
+  <label class="lb" for="sub">설명 (줄바꿈 = 줄 나눔)</label>
+  <textarea id="sub">한 해를 마무리하는 특별한 가격
+지금 바로 만나보세요</textarea>
+
+  <div class="step"><b>제품 이미지</b><span class="num">02 IMAGE</span></div>
+  <label class="imgbox" id="imgBox" for="imgFile">+ 클릭해서 올리기 · 웹페이지 이미지를 끌어다 놓기</label>
+  <input id="imgFile" type="file" accept="image/*" hidden>
+  <div class="row"><button class="ghost" id="imgClear" type="button">이미지 지우기</button>
+    <label class="chk"><input id="cutWhite" type="checkbox" checked>흰 배경 지우기</label></div>
+  <div class="hint">다나와처럼 흰 배경 사진은 흰색을 지우고 여백을 잘라 배너 바탕에 얹습니다. 흰색 제품이 같이 지워지면 끄세요.</div>
+
+  <div class="step"><b>색</b><span class="num">03 COLOR</span></div>
+  <div class="row"><span class="lb2">바탕</span><input id="bg" type="color" value="#1d2b53"><span class="lb2">포인트</span><input id="accent" type="color" value="#dfff43"></div>
+
+  <button class="primary" id="saveBtn" type="button">SVG 다운로드</button>
+  <div id="status" class="status"></div>
+  <div class="preview-shell" id="preview"></div>
+  <div class="hint">에디터에서 글자를 더블클릭하면 문구를, 드래그하면 위치를 바꿀 수 있습니다.</div>
+</main>
+
+<!-- 이미지 끌어다 놓기 헬퍼. 임시 플러그인(＋ 플러그인으로 올림)은 blob: 주소로 열리므로 반드시 절대 주소로 부른다. -->
+<script src="https://kwondohoon1.github.io/banner-studio/plugins/image-drop.js"></script>
+<script>
+const inFrame = window.parent !== window;
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function setStatus(t, err) { const x = $("#status"); x.textContent = t; x.className = "status show" + (err ? " err" : ""); }
+
+/* ---------- 배너 폰트: 여기 한 곳만 고친다 (references/fonts.md) ----------
+   FONT_CSS는 ① 이 도구 화면(<head>)과 ② 출력 SVG 루트 바로 아래 <style> 두 곳에 들어간다.
+   주소는 지어내지 말 것: 레포 기본 폰트(아래)나 눈누에서 직접 확인한 주소만. */
+const FONT_TITLE = "Gmarket Sans";
+const FONT_BODY = "Pretendard";
+const FONT_CSS =
+  "@font-face{font-family:'Gmarket Sans';font-weight:700;font-display:swap;src:url(https://cdn.jsdelivr.net/gh/kwondohoon1/banner-studio@main/fonts/GmarketSansBold.woff2) format('woff2')}" +
+  "@font-face{font-family:'Pretendard';font-weight:500;font-display:swap;src:url(https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/packages/pretendard/dist/web/static/woff2/Pretendard-Medium.woff2) format('woff2')}";
+document.head.insertAdjacentHTML("beforeend", "<style>" + FONT_CSS + "</style>");
+
+/* 글자 폭 재기: 캔버스 measureText. 폰트가 로드된 뒤에 재야 맞는다(checkFonts 후 render). */
+const measureCtx = document.createElement("canvas").getContext("2d");
+function textWidth(text, family, weight, size) {
+  measureCtx.font = `${weight} ${size}px "${family}"`;
+  return measureCtx.measureText(text).width;
+}
+/* maxW 안에 들어가도록 글자 크기를 줄인다(최소 minSize). */
+function fitSize(text, family, weight, maxW, size, minSize) {
+  while (size > minSize && textWidth(text, family, weight, size) > maxW) size -= 1;
+  return size;
+}
+/* 한 줄로 안 들어가면 두 줄로: 가운데에 가장 가까운 띄어쓰기에서 나눈 뒤 각 줄에 맞는 크기(둘 중 작은 값)를 쓴다. */
+function fitLines(text, family, weight, maxW, size, minSize) {
+  const one = fitSize(text, family, weight, maxW, size, minSize);
+  if (textWidth(text, family, weight, one) <= maxW || !text.includes(" ")) return { lines: [text], size: one };
+  const sp = [...text].map((c, i) => c === " " ? i : -1).filter(i => i > 0);
+  const cut = sp.reduce((a, b) => Math.abs(b - text.length / 2) < Math.abs(a - text.length / 2) ? b : a);
+  const lines = [text.slice(0, cut).trim(), text.slice(cut + 1).trim()];
+  const sz = Math.min(...lines.map(l => fitSize(l, family, weight, maxW, size, Math.round(minSize * 0.8))));
+  return { lines, size: sz };
+}
+
+/* ---------- 이미지: data URI로 들고 있는다(에디터에서 깨지지 않게) ----------
+   손대지 않으면 원본 바이트 그대로(화질). 흰 배경을 지울 때만 캔버스를 거쳐 PNG로. */
+let src = null;     // 원본 { data, img }
+let product = null; // 배너에 넣을 것 { data, w, h }
+$("#imgFile").addEventListener("change", e => {
+  const f = e.target.files && e.target.files[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    const img = new Image();
+    img.onload = () => { src = { data: r.result, img }; processImage(); };
+    img.onerror = () => setStatus("이미지를 읽지 못했습니다.", true);
+    img.src = r.result;
+  };
+  r.readAsDataURL(f);
+  e.target.value = "";
+});
+$("#imgClear").onclick = () => { src = null; processImage(); };
+$("#cutWhite").addEventListener("change", processImage);
+function processImage() {
+  product = null;
+  if (src) {
+    const img = src.img, w = img.naturalWidth, h = img.naturalHeight;
+    product = { data: src.data, w, h };
+    if ($("#cutWhite").checked) {
+      let c = document.createElement("canvas"); c.width = w; c.height = h;
+      const ctx = c.getContext("2d"); ctx.drawImage(img, 0, 0);
+      if (cutWhite(ctx, w, h)) { c = trimAlpha(c); product = { data: c.toDataURL("image/png"), w: c.width, h: c.height }; }
+    }
+  }
+  showThumb(); render();
+}
+/* 가장자리에서 이어진 흰색만 투명하게. 가장자리의 60% 이상이 흰색일 때만(사진 배경이면 그대로). */
+function cutWhite(ctx, w, h) {
+  const id = ctx.getImageData(0, 0, w, h), d = id.data;
+  const isWhite = p => { const i = p * 4; return d[i + 3] > 200 && d[i] >= 236 && d[i + 1] >= 236 && d[i + 2] >= 236; };
+  let edge = 0, white = 0;
+  for (let x = 0; x < w; x++) { edge += 2; white += isWhite(x) + isWhite((h - 1) * w + x); }
+  for (let y = 0; y < h; y++) { edge += 2; white += isWhite(y * w) + isWhite(y * w + w - 1); }
+  if (white / edge < 0.6) return false;
+  const seen = new Uint8Array(w * h), stack = new Int32Array(w * h); let sp = 0;
+  const push = p => { if (!seen[p] && isWhite(p)) { seen[p] = 1; stack[sp++] = p; } };
+  for (let x = 0; x < w; x++) { push(x); push((h - 1) * w + x); }
+  for (let y = 0; y < h; y++) { push(y * w); push(y * w + w - 1); }
+  while (sp) { const p = stack[--sp], x = p % w; d[p * 4 + 3] = 0;
+    if (x > 0) push(p - 1); if (x < w - 1) push(p + 1); if (p >= w) push(p - w); if (p < w * (h - 1)) push(p + w); }
+  for (let p = 0; p < w * h; p++) {   // 경계의 밝은 픽셀은 밝을수록 투명하게(흰 테두리 번짐 방지)
+    if (seen[p]) continue; const x = p % w;
+    if (!((x > 0 && seen[p - 1]) || (x < w - 1 && seen[p + 1]) || (p >= w && seen[p - w]) || (p < w * (h - 1) && seen[p + w]))) continue;
+    const i = p * 4, m = Math.min(d[i], d[i + 1], d[i + 2]);
+    if (m > 170) d[i + 3] = Math.round(d[i + 3] * Math.min(1, (255 - m) / 85));
+  }
+  ctx.putImageData(id, 0, 0); return true;
+}
+/* 투명한 가장자리 잘라 내기 → 제품이 자리를 꽉 채운다 */
+function trimAlpha(c) {
+  const w = c.width, h = c.height, d = c.getContext("2d").getImageData(0, 0, w, h).data;
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++)
+    if (d[(y * w + x) * 4 + 3] > 10) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) return c;
+  x0 = Math.max(0, x0 - 4); y0 = Math.max(0, y0 - 4); x1 = Math.min(w - 1, x1 + 4); y1 = Math.min(h - 1, y1 + 4);
+  const t = document.createElement("canvas"); t.width = x1 - x0 + 1; t.height = y1 - y0 + 1;
+  t.getContext("2d").drawImage(c, x0, y0, t.width, t.height, 0, 0, t.width, t.height); return t;
+}
+function showThumb() {
+  const b = $("#imgBox");
+  b.classList.toggle("has", !!product);
+  b.style.backgroundImage = product ? `url("${product.data}")` : "";
+}
+
+/* ---------- 배너 그리기: 편집 가능한 SVG 문자열 (references/svg-rules.md) ---------- */
+function buildSVG() {
+  const W = 860, H = 500;
+  const bg = $("#bg").value, accent = $("#accent").value;
+  const title = $("#title").value.trim() || " ";
+  const lines = $("#sub").value.split("\n").map(s => s.trim()).filter(Boolean).slice(0, 3);
+  const textW = product ? 420 : W - 120;                                // 사진이 있으면 글자는 왼쪽 칸(60~480)만
+  const T = fitLines(title, FONT_TITLE, 700, textW, 60, 34);           // 길면 두 줄로
+  const titleY = T.lines.length > 1 ? 150 : 170;
+
+  let s = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`;
+  s += `<style>${FONT_CSS}</style>`;                                   // 에디터가 읽어 폰트 자동 등록 → PNG도 같은 폰트
+  s += `<rect x="0" y="0" width="${W}" height="${H}" fill="${bg}"/>`;
+  s += `<rect x="60" y="96" width="56" height="8" rx="4" fill="${accent}"/>`;
+  T.lines.forEach((t, i) => {                                           // 줄마다 <text> 하나
+    s += `<text x="60" y="${titleY + i * Math.round(T.size * 1.2)}" font-family="${FONT_TITLE}, sans-serif" font-size="${T.size}" font-weight="700" fill="#ffffff">${esc(t)}</text>`;
+  });
+  const subY = titleY + (T.lines.length - 1) * Math.round(T.size * 1.2) + 66;
+  lines.forEach((t, i) => {
+    const fs = fitSize(t, FONT_BODY, 500, textW, 22, 16);
+    s += `<text x="60" y="${subY + i * 34}" font-family="${FONT_BODY}, sans-serif" font-size="${fs}" font-weight="500" fill="#ffffff" fill-opacity="0.82">${esc(t)}</text>`;
+  });
+  s += `<rect x="60" y="370" width="168" height="52" rx="26" fill="${accent}"/>`;
+  s += `<text x="144" y="396" text-anchor="middle" dominant-baseline="central" font-family="${FONT_TITLE}, sans-serif" font-size="20" font-weight="700" fill="${bg}">지금 보러가기</text>`;
+  if (product) {                                                        // 이미지: data URI + 자리 맞춤
+    s += `<image x="520" y="60" width="300" height="380" preserveAspectRatio="xMidYMid meet" href="${product.data}"/>`;
+  }
+  s += `</svg>`;
+  return s;
+}
+
+function render() { $("#preview").innerHTML = buildSVG(); }
+
+/* ---------- 에디터 브리지 (계약의 유일한 필수 접점) ---------- */
+function outputSVG(filename, svg) {
+  if (inFrame) parent.postMessage({ pluginMessage: { type: "save-svg", filename, svg } }, "*");
+  else {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+    a.download = filename; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+}
+$("#saveBtn").textContent = inFrame ? "에디터로 보내기" : "SVG 다운로드";
+$("#saveBtn").onclick = () => outputSVG("new-banner.svg", buildSVG());
+window.addEventListener("message", e => {
+  const m = e.data && e.data.pluginMessage;
+  if (m && (m.type === "toast" || m.type === "error")) setStatus(m.message, m.type === "error");
+});
+
+/* ---------- 폰트 자가진단: 주소가 틀리면 바로 드러나게 ---------- */
+const FONT_USED = [[FONT_TITLE, 700], [FONT_BODY, 500]];               // 배너에서 실제로 쓰는 [폰트, 굵기] — 굵기마다 따로 불러야 폭이 맞다
+async function checkFonts() {
+  for (const [f, w] of FONT_USED) { try { await document.fonts.load(`${w} 40px "${f}"`, "가나다Ag"); } catch (e) {} }
+  const bad = [...new Set(FONT_USED.filter(([f, w]) => !document.fonts.check(`${w} 40px "${f}"`, "가")).map(([f]) => f))];
+  if (bad.length) setStatus("⚠ 폰트 로드 실패: " + bad.join(", ") + " — FONT_CSS 주소를 확인하세요", true);
+  render();                                                             // 폰트가 들어온 뒤 폭을 다시 재서 그린다
+}
+
+["#title", "#sub", "#bg", "#accent"].forEach(id => $(id).addEventListener("input", render));
+window.addEventListener("load", () => {
+  if (window.ImageDrop) ImageDrop.wire("imgFile", ["#preview"], (m, err) => setStatus(m, err));
+  checkFonts();
+});
+render();
+</script>
+</body>
+</html>
