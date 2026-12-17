@@ -1,0 +1,662 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>재고구성</title>
+<style>html{accent-color:#20221d}
+:root{--bg:#f5f5f1;--panel:#fff;--ink:#171814;--muted:#777970;--line:#dedfd8;--line2:#cfd1c9;--lime:#dfff43;--dark:#20221d;--sel:#efffb7;--bad:#8a2c19;--unk:#7a5600}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:12px Pretendard,"Noto Sans KR",Arial,sans-serif;letter-spacing:-.2px}
+.top{height:58px;padding:0 16px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:30;background:rgba(245,245,241,.96);border-bottom:1px solid var(--line)}
+.logo{width:31px;height:31px;border-radius:8px;background:var(--dark);color:var(--lime);display:grid;place-items:center;font-weight:950}
+.top b{font-size:14px}.top span{font-size:9px;color:var(--muted);letter-spacing:.6px;display:block}
+main{padding:16px;max-width:520px}
+.step{margin:18px 0 8px;display:flex;justify-content:space-between;align-items:center}.step b{font-size:12px}
+.num{font-size:9px;border-radius:99px;background:#e7e8e2;color:#85877e;padding:3px 7px;letter-spacing:.6px}
+input[type=text],input[type=search],input[type=date],input[type=time],select{width:100%;border:1px solid var(--line2);border-radius:12px;background:#fff;padding:10px 12px;font:inherit;outline:none;color:var(--ink)}
+input:focus,select:focus{border-color:#6f7268;box-shadow:0 0 0 3px rgba(38,40,35,.07)}
+label.drop{display:block;border:1.5px dashed #bfc1b8;border-radius:12px;background:#fff;padding:16px 12px;text-align:center;cursor:pointer;color:var(--muted);line-height:1.5}
+label.drop b{display:block;color:var(--ink);font-size:13px;margin-bottom:2px}
+label.drop.over{border-color:var(--dark);background:#f0f1e6}
+.info{font-size:11px;color:var(--muted);margin-top:8px;line-height:1.55}
+.info b{color:var(--ink)}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.opt{background:#fff;border:1px solid var(--line);border-radius:12px;padding:9px 10px}
+.opt .k{font-size:10px;color:var(--muted);font-weight:700;margin-bottom:6px;display:block}
+.opt.wide{grid-column:1/-1}
+.seg{display:flex;gap:3px;background:#eceee7;border-radius:9px;padding:3px}
+.seg button{flex:1;border:0;background:transparent;padding:6px 4px;border-radius:7px;font:inherit;cursor:pointer;color:var(--muted)}
+.seg button.on{background:#fff;color:var(--ink);font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.chk{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:600;cursor:pointer}
+.chk input{width:16px;height:16px;margin:0}
+.opt select{padding:7px 9px;border-radius:9px}
+.list{max-height:250px;overflow:auto;border:1px solid var(--line);border-radius:12px;background:#fff;margin-top:6px}
+.item{display:flex;gap:8px;align-items:center;padding:8px 10px;border-bottom:1px solid #efefea;cursor:pointer}
+.item:last-child{border-bottom:0}
+.item:hover{background:#fafaf6}.item.on{background:var(--sel)}
+.item .nm{flex:1;min-width:0}
+.item .nm b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .nm small{display:block;color:var(--muted);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .nm small.why{color:var(--bad);white-space:normal}
+.item .nm small.why.unk{color:var(--unk)}
+.item .qty{flex:none;text-align:right;font-size:10.5px;color:var(--muted);line-height:1.4}
+.item .qty b{color:var(--ink);font-size:12px}
+.empty{padding:14px;color:var(--muted);text-align:center}
+.tag{font-size:10px;border-radius:99px;padding:2px 7px;background:#ecede7;color:#5c5e56;flex:none;font-weight:700}
+.tag.ok{background:#e4f3c4;color:#3d5212}.tag.unk{background:#f6ecd0;color:var(--unk)}.tag.bad{background:#f6dfd8;color:var(--bad)}.tag.lock{background:var(--dark);color:#fff}
+.slot{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:8px}
+.slot.drop{outline:2px dashed var(--dark);outline-offset:2px;background:#f0f1e6}
+.slot-head{display:flex;gap:10px;align-items:center}
+.pthumb{width:52px;height:52px;border:1px dashed #bfc1b8;border-radius:8px;background:#fbfbf8 center/contain no-repeat;display:grid;place-items:center;cursor:pointer;flex:none;color:#a9aba2;font-size:18px}
+.pthumb.has{border-style:solid;color:transparent}
+.slot-body{flex:1;min-width:0}
+.slot-top{display:flex;align-items:center;gap:6px;margin-bottom:5px}
+.slot-top .lab{font-size:10px;color:var(--muted);font-weight:800;letter-spacing:.5px}
+.slot-top .sp{flex:1}
+.slot .pname{padding:8px 10px;border-radius:9px}
+.meta{font-size:10.5px;color:var(--muted);margin-top:6px;line-height:1.5}
+.meta .bad{color:var(--bad)}.meta .unk{color:var(--unk)}
+.tools{display:flex;gap:6px;margin-top:7px;flex-wrap:wrap}
+.btn{border:1px solid var(--line2);background:#fff;border-radius:9px;padding:6px 10px;font:inherit;cursor:pointer;color:var(--ink)}
+.btn:hover{border-color:#8f9188}
+.btn.dark{background:var(--dark);color:#fff;border-color:var(--dark)}
+.picker{margin-top:8px;border-top:1px solid #efefea;padding-top:8px}
+.result{background:var(--dark);color:#fff;border-radius:14px;padding:14px 16px}
+.result .big{font-size:28px;font-weight:900;letter-spacing:-.5px}
+.result .big small{font-size:13px;font-weight:700;color:#c9cbc2;margin-left:6px}
+.result .sub{font-size:11.5px;color:#d7d9d0;margin-top:4px;line-height:1.5}
+.result.fail{background:#3a2a22}
+.warns{margin:8px 0 0;padding:0;list-style:none}
+.warns li{font-size:11px;line-height:1.5;padding:6px 9px;border-radius:8px;background:#fff;border:1px solid var(--line);margin-top:5px}
+.warns li.bad{border-color:#e9c4b8;color:var(--bad)}.warns li.unk{border-color:#ead9a8;color:var(--unk)}
+.datetime{display:grid;grid-template-columns:1.4fr 1fr;gap:8px}
+.bgrm{display:flex;align-items:center;gap:7px;margin-top:10px;font-size:12px;font-weight:600}
+.bgrm input{width:16px;height:16px}
+.row2{display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center}
+.primary{width:100%;margin-top:14px;border:0;border-radius:12px;background:var(--dark);color:#fff;padding:13px;font-weight:850;cursor:pointer;box-shadow:0 8px 20px rgba(30,32,27,.14)}
+.primary:disabled{opacity:.45;cursor:default;box-shadow:none}
+.ghost{width:100%;margin-top:8px;border:1px solid var(--line2);border-radius:12px;background:#fff;padding:11px;font-weight:700;cursor:pointer;color:var(--ink)}
+.hint{font-size:10px;color:var(--muted);margin-top:6px;line-height:1.5}
+.status{display:none;margin-top:12px;padding:10px;border-radius:8px;background:var(--sel);color:#39430f;font-size:11px;line-height:1.45}.status.show{display:block}
+.preview-shell{background:#d9dbd4;border-radius:12px;padding:8px;margin-top:14px}
+.preview-shell svg{width:100%;height:auto;max-width:100%;display:block;background:#fff;border-radius:8px}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<header class="top"><div class="logo">PC</div><div><b>재고구성</b><span>STOCK BUILD · 호환 자동 구성</span></div></header>
+<main>
+  <div class="step"><b>부품 재고 엑셀</b><span class="num">01 EXCEL</span></div>
+  <label class="drop" id="drop"><input type="file" id="xlsx" accept=".xlsx,.xlsm,.xls" hidden>
+    <b>엑셀 올리기 (.xlsx)</b>재고 · 사용가능월 · 품목매핑 시트를 읽어요<br>여기로 끌어다 놓아도 돼요</label>
+  <div class="info" id="fileInfo">다나와 카탈로그를 불러오는 중…</div>
+
+  <div class="step"><b>구성 조건</b><span class="num">02 RULES</span></div>
+  <div class="opts">
+    <div class="opt wide"><span class="k">CPU ↔ 메인보드 세대</span>
+      <div class="seg" id="genSeg"><button data-v="strict" class="on">같은 세대만</button><button data-v="adjacent">앞뒤 세대까지</button></div></div>
+    <div class="opt"><span class="k">램 총 용량 (2개 꽂기)</span><select id="ramSel"><option value="16">16GB</option><option value="32" selected>32GB</option><option value="48">48GB</option><option value="64">64GB</option></select></div>
+    <div class="opt"><span class="k">SSD 용량</span><select id="ssdSel"><option value="500">500GB</option><option value="1000" selected>1TB</option><option value="2000">2TB</option></select></div>
+    <div class="opt"><label class="chk"><input type="checkbox" id="tierChk" checked> CPU·그래픽카드 급 맞추기</label></div>
+    <div class="opt"><label class="chk"><input type="checkbox" id="colorChk" checked> 색 맞추기 (화이트↔블랙)</label></div>
+  </div>
+
+  <div class="step"><b>CPU 고르기 (필수)</b><span class="num">03 CPU</span></div>
+  <input type="search" id="cpuQ" placeholder="코드나 상품명 (예: 9800X3D, WD03-0426)" autocomplete="off">
+  <div class="list" id="cpuList"><div class="empty">엑셀을 먼저 올려 주세요</div></div>
+
+  <div id="partsWrap" class="hide">
+    <div class="step"><b>부품 구성</b><span class="num">04 PARTS</span></div>
+    <div class="hint" style="margin-top:0">안 고른 칸은 <b>판매 없는 것 → 재고 많은 것</b> 순으로 호환되는 베스트를 자동으로 채워요. [바꾸기]로 직접 고르면 그 칸은 고정돼요.</div>
+    <div id="slots"></div>
+
+    <div class="step"><b>구성 결과</b><span class="num">05 RESULT</span></div>
+    <div class="result" id="result"></div>
+    <ul class="warns" id="warns"></ul>
+    <button class="ghost" id="copyBtn">구성표 복사 (구분·코드(재고)·상품명·수량)</button>
+
+    <div class="step"><b>이미지</b><span class="num">06 IMAGE</span></div>
+    <div class="row2"><input type="text" id="titleInput" maxlength="60"><button class="btn" id="titleReset" title="자동 타이틀로">↺ 자동</button></div>
+    <div class="datetime" style="margin-top:8px"><input type="date" id="dateInput"><input type="time" id="timeInput"></div>
+    <label class="bgrm"><input type="checkbox" id="removeWhite" checked> 흰 배경 자동 제거 (밝은 단색 배경)</label>
+    <div class="hint">부품 사진은 다나와에서 자동으로 가져와요. 다른 사진을 쓰려면 칸의 사진을 눌러 올리거나 끌어다 놓으세요(다음에도 기억해요).</div>
+    <button class="primary" id="saveBtn">SVG 다운로드</button>
+    <div id="status" class="status"></div>
+    <div class="preview-shell" id="preview"></div>
+  </div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="stock-build-engine.js"></script>
+<script src="image-drop.js"></script>
+<script>
+"use strict";
+const SB = window.StockBuild;
+const inFrame = window.parent !== window;
+const $ = s => document.querySelector(s);
+const esc = s => String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const xmlEsc = s => String(s==null?'':s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const fmt = n => Math.round(n*10)/10;
+const pad2 = n => String(n).padStart(2,'0');
+const mctx = document.createElement('canvas').getContext('2d');
+
+const CATALOG_BASE = 'https://raw.githubusercontent.com/kwondohoon1/danawa-monitor-crawler/main/data/catalog/';
+const IMG_PROXY = u => 'https://images.weserv.nl/?url=' + encodeURIComponent(u) + '&w=1000';
+const LS_IMG = 'stock-build:img:';
+const SLOTS = SB.TYPES; // cpu, cooler, gpu, ram, mb, ssd, case, psu — 이미지 칸 순서
+const LABEL = { cpu:'CPU', cooler:'쿨러', gpu:'그래픽카드', ram:'램', mb:'메인보드', ssd:'SSD', case:'케이스', psu:'파워' };
+const NONE_NAME = 'CPU 내장 그래픽';
+
+const state = {
+  groups: [], printedAt: '', fileName: '',
+  catalogs: null, catalogNote: '',
+  opts: { ...SB.DEFAULT_OPTS },
+  cpuKey: null, locked: {}, build: {}, failedType: null,
+  names: {}, picker: null, pickerQ: '',
+  title: '', titleEdited: false, date: '', time: '', bgRemove: true,
+};
+const imgStore = new Map(); // 묶음 key → {status, from, orig, ow, oh, proc, w, h}
+
+/* ---------- 흰 배경 자동 제거 (데스크탑 부품 플러그인과 같은 방식) ---------- */
+function colorDistance(a,b){ const dr=a[0]-b[0],dg=a[1]-b[1],db=a[2]-b[2]; return Math.sqrt(dr*dr+dg*dg+db*db); }
+function estimateEdgeColor(data,w,h){
+  let r=0,g=0,b=0,c=0; const sx=Math.max(1,Math.floor(w/80)), sy=Math.max(1,Math.floor(h/80));
+  const s=(x,y)=>{ const i=(y*w+x)*4; r+=data[i]; g+=data[i+1]; b+=data[i+2]; c++; };
+  for(let x=0;x<w;x+=sx){ s(x,0); s(x,h-1); } for(let y=0;y<h;y+=sy){ s(0,y); s(w-1,y); }
+  return [r/c,g/c,b/c];
+}
+function removeWhiteBackground(img){
+  const maxSide=1600, scale=Math.min(1,maxSide/Math.max(img.width,img.height));
+  const w=Math.max(1,Math.round(img.width*scale)), h=Math.max(1,Math.round(img.height*scale));
+  const c=document.createElement('canvas'); c.width=w; c.height=h;
+  const cx=c.getContext('2d',{willReadFrequently:true}); cx.drawImage(img,0,0,w,h);
+  const im=cx.getImageData(0,0,w,h), d=im.data, bg=estimateEdgeColor(d,w,h);
+  const threshold=Math.max(34,Math.min(96,colorDistance(bg,[255,255,255])+42));
+  const visited=new Uint8Array(w*h), qx=[], qy=[];
+  const push=(x,y)=>{ const idx=y*w+x; if(!visited[idx]){ visited[idx]=1; qx.push(x); qy.push(y); } };
+  for(let x=0;x<w;x++){ push(x,0); push(x,h-1); } for(let y=0;y<h;y++){ push(0,y); push(w-1,y); }
+  let head=0;
+  while(head<qx.length){
+    const x=qx[head], y=qy[head++], i=(y*w+x)*4, col=[d[i],d[i+1],d[i+2]];
+    const nearBg=colorDistance(col,bg)<threshold || (d[i]>238&&d[i+1]>238&&d[i+2]>238);
+    if(!nearBg) continue; d[i+3]=0;
+    if(x>0)push(x-1,y); if(x<w-1)push(x+1,y); if(y>0)push(x,y-1); if(y<h-1)push(x,y+1);
+  }
+  cx.putImageData(im,0,0); return c;
+}
+
+/* ---------- 텍스트 측정 (데스크탑 부품 플러그인과 같음) ---------- */
+function fitText(t, maxW, start, min, weight){
+  let s = start;
+  while (s > min){ mctx.font = `${weight} ${s}px Pretendard, sans-serif`; if (mctx.measureText(t).width <= maxW) break; s -= 1; }
+  return Math.max(min, s);
+}
+function wrap2(t, maxW, base, weight){
+  t = (t||'').trim();
+  const fits = (str,s)=>{ mctx.font = `${weight} ${s}px Pretendard, sans-serif`; return mctx.measureText(str).width <= maxW; };
+  let size = base;
+  if (fits(t, size)) return { lines:[t], size };
+  const words = t.split(/\s+/);
+  const units = [];
+  for (const w of words){
+    if (/^(ti|super)$/i.test(w) && units.length) units[units.length-1] += ' ' + w;
+    else units.push(w);
+  }
+  if (units.length > 1){
+    let acc=0, idx=1; const total=t.length;
+    for (let k=0;k<units.length;k++){ acc += units[k].length+1; if (acc >= total/2){ idx=k+1; break; } }
+    idx = Math.max(1, Math.min(units.length-1, idx));
+    const l1 = units.slice(0,idx).join(' '), l2 = units.slice(idx).join(' ');
+    while (size > 10 && (!fits(l1,size) || !fits(l2,size))) size -= 1;
+    return { lines:[l1,l2], size };
+  }
+  while (size > 10 && !fits(t, size)) size -= 1;
+  return { lines:[t], size };
+}
+function containRect(iw, ih, bx, by, bw, bh){
+  const s = Math.min(bw/iw, bh/ih); const w = iw*s, h = ih*s;
+  return { x: bx + (bw-w)/2, y: by + (bh-h)/2, w, h };
+}
+function T(str, x, y, o){ o = o||{};
+  return `<text x="${fmt(x)}" y="${fmt(y)}" font-family="Pretendard, 'Noto Sans KR', sans-serif" `+
+    `font-size="${o.size||14}" font-weight="${o.weight||400}" fill="${o.fill||'#000'}" `+
+    `text-anchor="${o.anchor||'start'}" dominant-baseline="central">${xmlEsc(str)}</text>`;
+}
+function IMG(href, x, y, w, h){
+  return `<image href="${href}" x="${fmt(x)}" y="${fmt(y)}" width="${fmt(w)}" height="${fmt(h)}" preserveAspectRatio="xMidYMid meet"/>`;
+}
+
+/* ---------- SVG (데스크탑 부품 디자인 그대로: 680×830, 3×3) ---------- */
+function slotName(t){
+  const g = state.build[t];
+  if (!g) return '';
+  if (g.none) return NONE_NAME;
+  const n = state.names[t];
+  return n && n.key === g.key ? n.text : SB.displayName(t, g, state.opts);
+}
+function slotImage(t){
+  const g = state.build[t];
+  if (!g || g.none) return null;
+  const e = imgStore.get(g.key);
+  return e && e.status === 'ok' ? e : null;
+}
+function buildSVG(){
+  const W=680, H=830, pad=22;
+  const body=[];
+  body.push(`<rect x="0" y="0" width="${W}" height="${H}" fill="#ffffff"/>`);
+  const barX=pad, barY=22, barW=W-2*pad, barH=54;
+  body.push(`<rect x="${barX}" y="${barY}" width="${barW}" height="${barH}" rx="12" fill="#2d2d2d"/>`);
+  const tSize = fitText(state.title, barW-40, 25, 14, 800);
+  body.push(T(state.title, W/2, barY+barH/2, { size:tSize, weight:800, fill:'#ffffff', anchor:'middle' }));
+  const gridTop=96, gridBottom=H-58, rowGap=14, colGap=14, gridLeft=pad, gridW=W-2*pad;
+  const cellW=(gridW-2*colGap)/3, cellH=(gridBottom-gridTop-2*rowGap)/3;
+  for (let i=0;i<9;i++){
+    const col=i%3, row=(i/3)|0;
+    const x=gridLeft+col*(cellW+colGap), y=gridTop+row*(cellH+rowGap);
+    body.push(`<rect x="${fmt(x)}" y="${fmt(y)}" width="${fmt(cellW)}" height="${fmt(cellH)}" rx="14" fill="#f5f5f5"/>`);
+    const ibx=x+16, iby=y+14, ibw=cellW-32, ibh=cellH*0.55;
+    if (i < 8){
+      const t = SLOTS[i], im = slotImage(t);
+      if (im && im.w && im.h){
+        const r = containRect(im.w, im.h, ibx, iby, ibw, ibh);
+        body.push(IMG(im.proc, r.x, r.y, r.w, r.h));
+      } else {
+        body.push(`<rect x="${fmt(ibx)}" y="${fmt(iby)}" width="${fmt(ibw)}" height="${fmt(ibh)}" rx="8" fill="#ececec"/>`);
+      }
+      const wr = wrap2(slotName(t), cellW-18, 18, 700);
+      const startY = y + cellH*0.83 - (wr.lines.length-1)*wr.size*0.62;
+      wr.lines.forEach((ln, li) => body.push(T(ln, x+cellW/2, startY + li*wr.size*1.3, { size:wr.size, weight:700, fill:'#1b1b1b', anchor:'middle' })));
+    } else {
+      body.push(T('🛠️', x+cellW/2, y+cellH*0.36, { size:46, anchor:'middle', fill:'#333' }));
+      const svc = ['한성 슈컴 조립PC 1년 보증', '무상 출장 방문서비스'];
+      const sy = y + cellH*0.66;
+      svc.forEach((ln, li) => body.push(T(ln, x+cellW/2, sy + li*19, { size:13.5, weight:700, fill:'#222', anchor:'middle' })));
+    }
+  }
+  body.push(T(`최종 수정일 : ${state.date} ${state.time}`.trim(), W-pad, H-24, { size:12, weight:500, fill:'#8a8a8a', anchor:'end' }));
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${body.join('')}</svg>`;
+}
+function renderPreview(){ if (state.build.cpu) $('#preview').innerHTML = buildSVG(); }
+
+/* ---------- 다나와 카탈로그 ---------- */
+async function loadCatalogs(){
+  const slugs = [...new Set(Object.values(SB.CATALOG_SLUG))];
+  const out = {}, missing = [];
+  await Promise.all(slugs.map(async slug => {
+    try {
+      const r = await fetch(CATALOG_BASE + slug + '.csv', { cache:'no-cache' });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      out[slug] = SB.csvObjects(await r.text());
+    } catch (e) { out[slug] = []; missing.push(slug); }
+  }));
+  state.catalogs = out;
+  const total = Object.values(out).reduce((a, r) => a + r.length, 0);
+  state.catalogNote = missing.length
+    ? `다나와 카탈로그 ${total.toLocaleString()}개 · 아직 없는 분류: ${missing.join(', ')} (그 부품은 이름 규칙으로만 판단)`
+    : `다나와 카탈로그 ${total.toLocaleString()}개 준비됨`;
+  if (state.groups.length) attach();
+  renderInfo();
+}
+function attach(){
+  if (state.catalogs) SB.attachCatalog(state.groups, state.catalogs);
+  SB.deriveSpecs(state.groups);
+}
+
+/* ---------- 엑셀 ---------- */
+function sheetRows(wb, want){
+  const name = wb.SheetNames.find(n => n === want) || wb.SheetNames.find(n => n.includes(want));
+  if (!name) return null;
+  const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], { header:1, defval:null, raw:true });
+  return rows.map(r => r.map(v => v instanceof Date
+    ? `${v.getFullYear()}-${pad2(v.getMonth()+1)}-${pad2(v.getDate())} ${pad2(v.getHours())}:${pad2(v.getMinutes())}` : v));
+}
+function readWorkbook(file){
+  const fr = new FileReader();
+  fr.onload = () => {
+    try {
+      const wb = XLSX.read(new Uint8Array(fr.result), { type:'array', cellDates:true });
+      const stock = sheetRows(wb, '재고');
+      if (!stock) throw new Error(`'재고' 시트가 없어요 (시트: ${wb.SheetNames.join(', ')})`);
+      const res = SB.loadWorkbook({ stock, usage: sheetRows(wb, '사용가능월') || [], mapping: sheetRows(wb, '품목매핑') || [] }, state.opts);
+      state.groups = res.groups; state.printedAt = res.printedAt; state.fileName = file.name;
+      state.cpuKey = null; state.locked = {}; state.build = {}; state.names = {}; state.picker = null;
+      attach();
+      renderInfo(); renderCpuList(); renderAll();
+      setStatus(`엑셀을 읽었어요: 부품 ${state.groups.length}종`);
+    } catch (e) {
+      $('#fileInfo').innerHTML = `<span style="color:var(--bad)">엑셀을 읽지 못했어요: ${esc(e.message)}</span>`;
+    }
+  };
+  fr.readAsArrayBuffer(file);
+}
+function renderInfo(){
+  const el = $('#fileInfo');
+  if (!state.groups.length){ el.textContent = state.catalogNote || '다나와 카탈로그를 불러오는 중…'; return; }
+  const by = {}; let matched = 0;
+  for (const g of state.groups){ by[g.type] = (by[g.type]||0) + 1; if (g.danawa) matched++; }
+  const parts = SLOTS.map(t => `${LABEL[t]} ${by[t]||0}`).join(' · ');
+  el.innerHTML = `<b>${esc(state.fileName)}</b>${state.printedAt ? ` · 출력 ${esc(state.printedAt)}` : ''}<br>` +
+    `100번 창고 재고 있는 부품 ${state.groups.length}종 (${parts})<br>` +
+    `다나와 짝 ${matched}종 · ${esc(state.catalogNote || '다나와 카탈로그를 불러오는 중…')}`;
+}
+
+/* ---------- CPU 목록 ---------- */
+function groupByKey(k){ return state.groups.find(g => g.key === k) || null; }
+function renderCpuList(){
+  const box = $('#cpuList');
+  if (!state.groups.length){ box.innerHTML = '<div class="empty">엑셀을 먼저 올려 주세요</div>'; return; }
+  const list = SB.search(state.groups, 'cpu', $('#cpuQ').value);
+  if (!list.length){ box.innerHTML = '<div class="empty">맞는 CPU가 없어요</div>'; return; }
+  box.innerHTML = list.map(g => {
+    const s = g.spec || {};
+    const sub = [g.codes.map(c => c.code).join(', '), s.short ? s.short : '세대 판단 불가'].join(' · ');
+    return `<div class="item${g.key===state.cpuKey?' on':''}" data-key="${esc(g.key)}">
+      <div class="nm"><b>${esc(SB.displayName('cpu', g, state.opts))}</b><small>${esc(sub)}</small></div>
+      <div class="qty">재고 <b>${g.stock}</b><br>판매 ${g.sales}</div></div>`;
+  }).join('');
+  box.querySelectorAll('.item').forEach(el => el.onclick = () => {
+    state.cpuKey = el.dataset.key; state.locked = {}; state.picker = null; state.titleEdited = false;
+    renderCpuList(); recompute();
+  });
+}
+
+/* ---------- 구성 계산 ---------- */
+function lockedParts(){
+  const out = {};
+  for (const t of SB.ORDER){
+    const k = state.locked[t]; if (!k) continue;
+    const g = k === 'none' ? SB.NONE_GPU : groupByKey(k);
+    if (g) out[t] = g;
+  }
+  return out;
+}
+function recompute(){
+  const cpu = groupByKey(state.cpuKey);
+  if (!cpu){ state.build = {}; state.failedType = null; renderAll(); return; }
+  const r = SB.autoBuild(cpu, state.groups, lockedParts(), state.opts);
+  state.build = r.build; state.failedType = r.failedType;
+  if (!state.titleEdited) state.title = SB.makeTitle(state.build, state.opts);
+  ensureImages();
+  renderAll();
+}
+function without(build, t){ const b = { ...build }; delete b[t]; return b; }
+
+/* ---------- 부품 칸 ---------- */
+function renderAll(){
+  $('#partsWrap').classList.toggle('hide', !state.build.cpu);
+  if (!state.build.cpu) return;
+  renderSlots(); renderResult();
+  $('#titleInput').value = state.title;
+  renderPreview();
+}
+function imageNote(g){
+  if (!g || g.none) return '';
+  const e = imgStore.get(g.key);
+  if (e && e.from === 'upload') return '직접 올린 사진';
+  if (!g.danawa) return '<span class="unk">다나와 짝 없음 — 사진을 올려 주세요</span>';
+  if (e && e.status === 'loading') return '다나와 사진 불러오는 중…';
+  if (e && e.status === 'fail') return '<span class="unk">다나와 사진을 못 불러왔어요 — 올려 주세요</span>';
+  if (!g.danawa.fromParent) return '다나와 사진';
+  const colorOpt = /\([^()]*(블랙|화이트|핑크|그레이|실버|스노우|퍼플|블루|레드|그린|민트|베이지|BLACK|WHITE)[^()]*\)\s*$/i.test(g.danawa.name);
+  return colorOpt ? '<span class="unk">다나와 대표 사진 — 옵션 색과 다를 수 있어요</span>' : '다나와 대표 사진';
+}
+function renderSlots(){
+  const box = $('#slots');
+  const b = state.build;
+  box.innerHTML = SLOTS.map(t => {
+    const g = b[t];
+    const locked = t === 'cpu' || !!state.locked[t];
+    const tag = t === 'cpu' ? '<span class="tag lock">선택</span>' : locked ? '<span class="tag lock">고정</span>' : g ? '<span class="tag ok">자동</span>' : '<span class="tag bad">없음</span>';
+    let meta = '', why = '';
+    if (g && !g.none){
+      const need = SB.needOf(t, g, state.opts);
+      meta = `재고 ${g.stock} · 판매 ${g.sales} · 대당 ${need}개 → ${Math.floor(g.stock/need)}대분<br>${g.codes.map(c => `${esc(c.code)}(${c.stock})`).join(', ')}<br>${imageNote(g)}`;
+      if (t !== 'cpu'){
+        const c = SB.compatible(t, g, without(b, t), state.opts);
+        why = c.reasons.map(r => `<span class="${r.startsWith('확인 필요')?'unk':'bad'}">⚠ ${esc(r)}</span>`).concat(c.warnings.map(w => `<span class="unk">· ${esc(w)}</span>`)).join('<br>');
+      }
+    } else if (g && g.none){
+      meta = '그래픽카드 없이 CPU 내장 그래픽 사용';
+    } else if (t !== 'cpu'){
+      meta = `<span class="bad">지금 조건에 맞는 재고가 없어요</span>`;
+    }
+    const im = g && !g.none ? imgStore.get(g.key) : null;
+    const thumb = im && im.status === 'ok' ? ` has" style="background-image:url('${im.proc}')` : '';
+    const name = g ? slotName(t) : '';
+    const tools = t === 'cpu' ? '' : `<div class="tools">
+        <button class="btn" data-act="pick" data-t="${t}">${state.picker===t?'닫기':'바꾸기'}</button>
+        ${locked ? `<button class="btn" data-act="auto" data-t="${t}">자동으로</button>` : ''}
+        ${t==='gpu' && !(g && g.none) ? `<button class="btn" data-act="none" data-t="gpu">내장그래픽</button>` : ''}
+        ${im && im.from==='upload' && g.danawa ? `<button class="btn" data-act="unupload" data-t="${t}">다나와 사진으로</button>` : ''}
+      </div>`;
+    const picker = state.picker === t ? `<div class="picker"><input type="search" class="pq" data-t="${t}" placeholder="코드나 상품명으로 찾기" value="${esc(state.pickerQ)}" autocomplete="off"><div class="list" data-list="${t}">${pickerItems(t)}</div></div>` : '';
+    return `<div class="slot" data-t="${t}">
+      <div class="slot-head">
+        <label class="pthumb${thumb}" title="사진 올리기 · 끌어다 놓기"><input type="file" accept="image/*" hidden data-t="${t}"><span>＋</span></label>
+        <div class="slot-body">
+          <div class="slot-top"><span class="lab">${LABEL[t]}</span>${tag}<span class="sp"></span></div>
+          <input type="text" class="pname" data-t="${t}" maxlength="48" value="${esc(name)}" ${g ? '' : 'disabled'}>
+        </div>
+      </div>
+      <div class="meta">${meta}${why ? '<br>' + why : ''}</div>
+      ${tools}${picker}
+    </div>`;
+  }).join('');
+
+  box.querySelectorAll('.pname').forEach(inp => inp.addEventListener('input', e => {
+    const t = e.target.dataset.t, g = state.build[t]; if (!g) return;
+    state.names[t] = { key: g.key, text: e.target.value }; renderPreview();
+  }));
+  box.querySelectorAll('[data-act]').forEach(btn => btn.onclick = () => {
+    const t = btn.dataset.t, act = btn.dataset.act;
+    if (act === 'pick'){ state.picker = state.picker === t ? null : t; state.pickerQ = ''; renderSlots(); const q = box.querySelector('.pq'); if (q) q.focus(); return; }
+    if (act === 'auto'){ delete state.locked[t]; state.picker = null; recompute(); return; }
+    if (act === 'none'){ state.locked.gpu = 'none'; state.picker = null; recompute(); return; }
+    if (act === 'unupload'){ const g = state.build[t]; try { localStorage.removeItem(LS_IMG + g.key); } catch (e) {} imgStore.delete(g.key); ensureImages(); renderAll(); }
+  });
+  const pq = box.querySelector('.pq');
+  if (pq){
+    pq.addEventListener('input', e => { state.pickerQ = e.target.value; box.querySelector(`[data-list="${state.picker}"]`).innerHTML = pickerItems(state.picker); bindPicker(); });
+    const v = pq.value; pq.focus(); pq.setSelectionRange(v.length, v.length);
+  }
+  bindPicker();
+  box.querySelectorAll('input[type=file]').forEach(inp => inp.addEventListener('change', e => {
+    if (e.target.files[0]) uploadImage(e.target.dataset.t, e.target.files[0]);
+  }));
+  box.querySelectorAll('.slot').forEach(row => {
+    const input = row.querySelector('input[type=file]');
+    if (window.ImageDrop) ImageDrop.attachToInput(row, input, setStatus);
+  });
+}
+function pickerItems(t){
+  const base = without(state.build, t);
+  const cands = SB.search(state.groups, t, state.pickerQ).map(g => {
+    const c = SB.compatible(t, g, base, state.opts);
+    const u = SB.countUnits({ ...base, [t]: g }, state.opts).units;
+    return { g, c, u, rank: c.ok ? 0 : c.unknown && c.reasons.every(r => r.startsWith('확인 필요')) ? 1 : 2 };
+  }).sort((a, b) => a.rank - b.rank || SB.compareRank(a.g, b.g)).slice(0, 60);
+  let html = '';
+  if (t === 'gpu' && !state.pickerQ){
+    const c = SB.compatible('gpu', SB.NONE_GPU, base, state.opts);
+    html += `<div class="item" data-pick="none"><div class="nm"><b>${NONE_NAME}</b><small class="why${c.ok?'':''}">${c.ok ? '그래픽카드 없이 구성' : esc(c.reasons.join(' · '))}</small></div><span class="tag ${c.ok?'ok':'bad'}">${c.ok?'가능':'불가'}</span></div>`;
+  }
+  if (!cands.length) return html + '<div class="empty">맞는 부품이 없어요</div>';
+  return html + cands.map(({ g, c, u, rank }) => {
+    const tag = rank === 0 ? '<span class="tag ok">호환</span>' : rank === 1 ? '<span class="tag unk">확인 필요</span>' : '<span class="tag bad">안 맞음</span>';
+    const why = c.reasons.length ? `<small class="why${rank===1?' unk':''}">${esc(c.reasons.join(' · '))}</small>` : '';
+    return `<div class="item${g === state.build[t] ? ' on' : ''}" data-pick="${esc(g.key)}">
+      <div class="nm"><b>${esc(SB.displayName(t, g, state.opts))}</b><small>${esc(g.codes.map(x => x.code).join(', '))}${g.danawa ? '' : ' · 다나와 짝 없음'}</small>${why}</div>
+      ${tag}<div class="qty">재고 <b>${g.stock}</b><br>판매 ${g.sales}<br>최대 ${u}대</div></div>`;
+  }).join('');
+}
+function bindPicker(){
+  document.querySelectorAll('[data-pick]').forEach(el => el.onclick = () => {
+    const t = state.picker; if (!t) return;
+    state.locked[t] = el.dataset.pick; state.picker = null; state.pickerQ = '';
+    recompute();
+  });
+}
+
+/* ---------- 결과 ---------- */
+function renderResult(){
+  const b = state.build, box = $('#result'), warns = [];
+  const { units, limit } = SB.countUnits(b, state.opts);
+  if (state.failedType){
+    box.className = 'result fail';
+    box.innerHTML = `<div class="big">구성 불가<small>${LABEL[state.failedType]}</small></div>
+      <div class="sub">${LABEL[state.failedType]}: 지금 조건(세대·급·색·용량)에 맞는 재고가 없어요. 조건을 풀거나 [바꾸기]에서 직접 골라 보세요.</div>`;
+    const near = state.groups.filter(g => g.type === state.failedType).sort(SB.compareRank).slice(0, 4);
+    for (const g of near){
+      const c = SB.compatible(state.failedType, g, without(b, state.failedType), state.opts);
+      warns.push({ cls:'bad', text:`${SB.displayName(state.failedType, g, state.opts)} — ${c.reasons.join(' · ') || '재고 부족'}` });
+    }
+  } else {
+    box.className = 'result';
+    const lim = limit ? `${LABEL[limit.type]} ${SB.displayName(limit.type, limit.group, state.opts)} (재고 ${limit.stock}${limit.need > 1 ? `, 대당 ${limit.need}개` : ''})` : '';
+    box.innerHTML = `<div class="big">${units}대<small>까지 구성 가능</small></div><div class="sub">제한 부품: ${esc(lim)}</div>`;
+  }
+  for (const t of SLOTS){
+    const g = b[t]; if (!g || g.none || t === 'cpu') continue;
+    const c = SB.compatible(t, g, without(b, t), state.opts);
+    c.reasons.forEach(r => warns.push({ cls: r.startsWith('확인 필요') ? 'unk' : 'bad', text: `${LABEL[t]}: ${r}` }));
+    c.warnings.forEach(w => warns.push({ cls:'unk', text:`${LABEL[t]}: ${w}` }));
+  }
+  if (b.cpu && !(b.cpu.spec || {}).platform) warns.push({ cls:'bad', text:'CPU 세대를 판단하지 못했어요 — 호환 판정이 불완전해요' });
+  for (const t of SLOTS){ const g = b[t]; if (g && !g.none && !g.danawa) warns.push({ cls:'unk', text:`${LABEL[t]}: 다나와 짝이 없어 사진·스펙을 이름으로만 판단했어요` }); }
+  $('#warns').innerHTML = warns.map(w => `<li class="${w.cls}">${esc(w.text)}</li>`).join('');
+}
+function copyTable(){
+  const b = state.build; if (!b.cpu) return;
+  const lines = [['구분', '상품코드(재고)', '상품명', '수량'].join('\t')];
+  for (const t of SLOTS){
+    const g = b[t]; if (!g) continue;
+    if (g.none){ lines.push([LABEL[t], '-', NONE_NAME, '-'].join('\t')); continue; }
+    lines.push([LABEL[t], g.codes.map(c => `${c.code}(${c.stock})`).join(', '), slotName(t), SB.needOf(t, g, state.opts)].join('\t'));
+  }
+  const { units, limit } = SB.countUnits(b, state.opts);
+  lines.push(`최대\t${units}대\t제한: ${limit ? LABEL[limit.type] : '-'}\t`);
+  const text = lines.join('\n');
+  const done = () => setStatus('구성표를 복사했어요. 엑셀에 붙여 넣으면 칸이 나뉘어요.');
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, () => fallbackCopy(text, done));
+  else fallbackCopy(text, done);
+}
+function fallbackCopy(text, done){
+  const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
+  try { document.execCommand('copy'); done(); } catch (e) { setStatus('복사하지 못했어요.'); }
+  ta.remove();
+}
+
+/* ---------- 사진 ---------- */
+function ensureImages(){
+  for (const t of SLOTS){
+    const g = state.build[t];
+    if (!g || g.none || imgStore.has(g.key)) continue;
+    let saved = null;
+    try { saved = localStorage.getItem(LS_IMG + g.key); } catch (e) {}
+    if (saved){ setOrig(g.key, saved, 'upload'); continue; }
+    if (!g.danawa || !g.danawa.image){ continue; }
+    const entry = { status:'loading', from:'danawa' }; imgStore.set(g.key, entry);
+    loadImageCORS(IMG_PROXY(g.danawa.image)).then(
+      ({ data }) => setOrig(g.key, data, 'danawa'),
+      () => { entry.status = 'fail'; if (state.build.cpu) renderSlots(); }
+    );
+  }
+}
+function loadImageCORS(url){
+  return new Promise((res, rej) => {
+    const im = new Image(); im.crossOrigin = 'anonymous';
+    const tm = setTimeout(() => { im.src = ''; rej(new Error('timeout')); }, 20000);
+    im.onload = () => { clearTimeout(tm);
+      try {
+        const cv = document.createElement('canvas'); cv.width = im.naturalWidth; cv.height = im.naturalHeight;
+        const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(im, 0, 0);
+        res({ data: cv.toDataURL('image/jpeg', 0.92) });
+      } catch (e) { rej(e); }
+    };
+    im.onerror = () => { clearTimeout(tm); rej(new Error('load fail')); };
+    im.src = url;
+  });
+}
+function setOrig(key, dataUrl, from){
+  const im = new Image();
+  im.onload = () => {
+    const e = { status:'ok', from, orig:dataUrl, ow:im.naturalWidth, oh:im.naturalHeight, proc:dataUrl, w:im.naturalWidth, h:im.naturalHeight };
+    if (state.bgRemove){
+      try { const cv = removeWhiteBackground(im); e.proc = cv.toDataURL('image/png'); e.w = cv.width; e.h = cv.height; } catch (err) { /* 원본 사용 */ }
+    }
+    imgStore.set(key, e);
+    if (state.build.cpu){ renderSlots(); renderPreview(); }
+  };
+  im.onerror = () => { imgStore.set(key, { status:'fail', from }); if (state.build.cpu) renderSlots(); };
+  im.src = dataUrl;
+}
+function uploadImage(t, file){
+  const g = state.build[t];
+  if (!g || g.none){ setStatus('그 칸에는 사진을 넣을 수 없어요.'); return; }
+  if (!file || !/^image\//.test(file.type)){ setStatus('이미지 파일이 아니에요.'); return; }
+  const fr = new FileReader();
+  fr.onload = () => {
+    const im = new Image();
+    im.onload = () => {
+      // 다음에도 쓰도록 줄여서 기억(브라우저 저장소)
+      const s = Math.min(1, 900 / Math.max(im.naturalWidth, im.naturalHeight));
+      const cv = document.createElement('canvas'); cv.width = Math.round(im.naturalWidth * s); cv.height = Math.round(im.naturalHeight * s);
+      const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(im, 0, 0, cv.width, cv.height);
+      const small = cv.toDataURL('image/jpeg', 0.9);
+      try { localStorage.setItem(LS_IMG + g.key, small); } catch (e) { setStatus('사진은 넣었지만 저장 공간이 모자라 다음에는 기억하지 못해요.'); }
+      setOrig(g.key, small, 'upload');
+    };
+    im.src = fr.result;
+  };
+  fr.readAsDataURL(file);
+}
+function reprocessAll(){
+  for (const [key, e] of imgStore){ if (e.status === 'ok') setOrig(key, e.orig, e.from); }
+}
+
+/* ---------- 저장/전송 (에디터 브리지) ---------- */
+function setStatus(t){ const x=$('#status'); x.textContent=t; x.className='status show'; }
+function outputSVG(filename, svg){
+  if (inFrame){ parent.postMessage({ pluginMessage:{ type:'save-svg', filename, svg } }, '*'); setStatus('에디터로 보냈습니다: '+filename); }
+  else { const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'})); a.download=filename; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000); setStatus('SVG를 다운로드했습니다: '+filename); }
+}
+window.addEventListener('message', e => { const m=e.data&&e.data.pluginMessage; if (m && (m.type==='toast'||m.type==='error')) setStatus(m.message); });
+
+/* ---------- 부트 ---------- */
+const drop = $('#drop'), xlsxIn = $('#xlsx');
+xlsxIn.addEventListener('change', e => { if (e.target.files[0]) readWorkbook(e.target.files[0]); e.target.value = ''; });
+['dragenter','dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave','drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => { const f = e.dataTransfer.files && e.dataTransfer.files[0]; if (f) readWorkbook(f); });
+$('#cpuQ').addEventListener('input', renderCpuList);
+$('#genSeg').querySelectorAll('button').forEach(btn => btn.onclick = () => {
+  state.opts.gen = btn.dataset.v;
+  $('#genSeg').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === btn));
+  recompute();
+});
+$('#ramSel').onchange = e => { state.opts.ramGB = +e.target.value; state.locked.ram && delete state.locked.ram; recompute(); };
+$('#ssdSel').onchange = e => { state.opts.ssdGB = +e.target.value; state.locked.ssd && delete state.locked.ssd; recompute(); };
+$('#tierChk').onchange = e => { state.opts.gpuTier = e.target.checked; recompute(); };
+$('#colorChk').onchange = e => { state.opts.color = e.target.checked; recompute(); };
+$('#titleInput').addEventListener('input', e => { state.title = e.target.value; state.titleEdited = true; renderPreview(); });
+$('#titleReset').onclick = () => { state.titleEdited = false; state.title = SB.makeTitle(state.build, state.opts); $('#titleInput').value = state.title; renderPreview(); };
+$('#dateInput').addEventListener('input', e => { state.date = e.target.value; renderPreview(); });
+$('#timeInput').addEventListener('input', e => { state.time = e.target.value; renderPreview(); });
+$('#removeWhite').addEventListener('change', e => { state.bgRemove = e.target.checked; reprocessAll(); setStatus(state.bgRemove ? '흰 배경 제거를 적용했어요.' : '원본 이미지를 사용해요.'); });
+$('#copyBtn').onclick = copyTable;
+$('#saveBtn').textContent = inFrame ? '에디터로 보내기' : 'SVG 다운로드';
+$('#saveBtn').onclick = () => {
+  if (!state.build.cpu){ setStatus('CPU를 먼저 골라 주세요.'); return; }
+  const short = ((state.build.cpu.spec || {}).short || 'build').replace(/[^0-9A-Za-z가-힣._-]+/g, '-');
+  outputSVG(`stock-build-${short}.svg`, buildSVG());
+};
+(function initDate(){
+  const now = new Date();
+  state.date = `${now.getFullYear()}-${pad2(now.getMonth()+1)}-${pad2(now.getDate())}`;
+  state.time = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
+  $('#dateInput').value = state.date; $('#timeInput').value = state.time;
+})();
+loadCatalogs();
+</script>
+</body>
+</html>

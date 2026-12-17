@@ -20,5 +20,6 @@
   {"id": "pc-spec-sheet", "title": "핵심사양시트", "description": "조립PC 관리시트(엑셀) → 상품별 '핵심 사양' 이미지(860) — 9칸 카드(CPU·GPU·RAM·SSD·M/B·POWER·COOLER·CASE·OS) 자동 간결화 + 노출가 카드, 항목별 편집, PNG/SVG ZIP", "file": "plugins/pc-spec-sheet.html", "category": ["데스크탑"]},
   {"id": "card-promotion", "title": "카드사프로모션", "description": "네이버쇼핑 카드사 프로모션 상세 배너(860) — 월별 컨셉·눈누 제목 폰트, 히어로/EVENT 01/EVENT 02 카드 일러스트, 간편결제 안내·유의사항", "file": "plugins/card-promotion-monthly.html", "category": ["공통"]},
   {"id": "desktop-thumbnail", "title": "데스크탑썸네일", "description": "부품구성 엑셀 → 구성별 1000×1000 썸네일 일괄 — 제품명은 다나와 기준으로 치환, 케이스 사진 자동 삽입, PNG ZIP 저장", "file": "plugins/desktop-thumbnail.html", "category": ["데스크탑"]},
-  {"id": "gift", "title": "사은품", "description": "상품 썸네일 → 우측 하단에 ＋사은품 원형 배지 자동 삽입 — 브랜드스토어 이미지 드래그·붙여넣기, 사은품 이미지는 한 번 넣으면 기억", "file": "plugins/gift.html", "category": ["공통"]}
+  {"id": "gift", "title": "사은품", "description": "상품 썸네일 → 우측 하단에 ＋사은품 원형 배지 자동 삽입 — 브랜드스토어 이미지 드래그·붙여넣기, 사은품 이미지는 한 번 넣으면 기억", "file": "plugins/gift.html", "category": ["공통"]},
+  {"id": "stock-build", "title": "재고구성", "description": "부품 재고 엑셀 → CPU 고르면 호환·세대 맞는 부품 자동 구성·가능 대수 → 데스크탑부품 디자인 이미지(680×830)", "file": "plugins/stock-build.html", "category": ["데스크탑"]}
 ]
