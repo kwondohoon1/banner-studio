@@ -351,6 +351,60 @@ test('호환: 색 맞추기 켜면 반대 색 제외, 끄면 허용', () => {
   assert.equal(ok('cooler', black, { case: CASE_ATX() }), true);
 });
 
+test('호환: 보드 — 램 최대 용량, 내장그래픽인데 영상 단자 없는 보드', () => {
+  const mb = (max, rear) => part('mb', `메인보드 테스트 B850M ${max} ${rear} #`, { spec: `AMD(소켓AM5) / AMD B850 / DDR5 / M-ATX (24.4x24.4cm) / 메모리 용량: 최대 ${max}GB / 후면단자: ${rear} / USB A타입: 6개` });
+  const mb32 = mb(32, 'HDMI, DP'), mb64 = mb(64, 'HDMI, DP'), noVideo = mb(64, 'PS/2');
+  assert.equal(mb32.spec.maxMem, 32);
+  assert.equal(mb64.spec.video, true);
+  assert.equal(noVideo.spec.video, false);
+  assert.equal(MB('메인보드 GIGABYTE B850M DS3H #').spec.video, null); // 다나와 요약이 없으면 모름 → 막지 않음
+  const kit = part('ram', 'RAM X DDR5-6000 (32GB*2) #');
+  assert.equal(ok('ram', kit, { mb: mb32 }, O({ ramGB: 64 })), false);
+  assert.equal(ok('ram', kit, { mb: mb64 }, O({ ramGB: 64 })), true);
+  assert.match(SB.compatible('ram', kit, { mb: mb32 }, O({ ramGB: 64 })).reasons.join(' '), /램 64GB > 보드 최대 32GB/);
+  assert.equal(ok('gpu', SB.NONE_GPU, { mb: noVideo }), false);
+  assert.equal(ok('gpu', SB.NONE_GPU, { mb: mb64 }), true);
+  assert.equal(ok('gpu', SB.NONE_GPU, { mb: MB('메인보드 GIGABYTE B850M DS3H #') }), true);
+});
+
+test('호환: 파워 보조전원 — 8핀 개수, 16핀 카드는 16핀 파워나 변환 젠더(8핀 n개), 모르면 막지 않음', () => {
+  const g3x8 = part('gpu', 'X 라데온 RX 9070 XT 16GB', { spec: 'RX 9070 XT / 750W 이상 / 전원 포트: 8핀 x3 / 가로(길이): 320mm' });
+  const g16 = part('gpu', 'X 지포스 RTX 5070 Ti 16GB', { spec: 'RTX 5070 Ti / 750W 이상 / 전원 포트: 16핀(12V2x6) x1 / 가로(길이): 304mm' });
+  const g16amd = part('gpu', 'X 라데온 RX 9070 XT 16핀 16GB', { spec: 'RX 9070 XT / 750W 이상 / 전원 포트: 16핀(12V2x6) x1' });
+  assert.equal(g3x8.spec.pin8, 3);
+  assert.equal(g16.spec.pin16, true);
+  assert.equal(g16.spec.adapter, true);   // 지포스 16핀은 변환 젠더 동봉
+  assert.equal(g16amd.spec.adapter, false);
+  const psu = (p8, p16) => part('psu', `POWER 테스트 850W ${p8}-${p16}`, { chip: '850W', spec: `ATX 파워 / 정격출력: 850W / 80 PLUS 골드 / PCIe 16핀(12+4): ${p16}개 / PCIe 8핀(6+2): ${p8}개` });
+  const unknown = part('psu', 'POWER 테스트 850W 모름', { chip: '850W', spec: 'ATX 파워 / 정격출력: 850W / 80 PLUS 골드' });
+  assert.equal(psu(3, 1).spec.pcie8, 3);
+  assert.equal(psu(3, 1).spec.pcie16, 1);
+  assert.equal(unknown.spec.pcie8, null);
+  const cpu = CPU9800();
+  assert.equal(ok('psu', psu(2, 0), { cpu, gpu: g3x8 }), false);
+  assert.equal(ok('psu', psu(3, 0), { cpu, gpu: g3x8 }), true);
+  assert.equal(ok('psu', psu(2, 0), { cpu, gpu: g16 }), false);  // 5070 Ti 젠더는 8핀 3개
+  assert.equal(ok('psu', psu(3, 0), { cpu, gpu: g16 }), true);
+  assert.equal(ok('psu', psu(0, 1), { cpu, gpu: g16 }), true);
+  assert.equal(ok('psu', psu(4, 0), { cpu, gpu: g16amd }), false); // 젠더 없는 16핀 카드
+  assert.equal(ok('psu', psu(2, 1), { cpu, gpu: g16amd }), true);
+  for (const g of [g3x8, g16, g16amd]) assert.equal(ok('psu', unknown, { cpu, gpu: g }), true);
+});
+
+test('호환: 파워 — 전력 큰 CPU(최대 170W 이상)는 권장 +100W, 파워 깊이 > 케이스 파워 자리', () => {
+  const g = part('gpu', 'X RTX 5070 Ti 16GB', { spec: 'RTX 5070 Ti / 750W 이상 / 가로(길이): 304mm' });
+  const psu750 = part('psu', 'POWER 테스트 750W', { chip: '750W' });
+  const i9 = part('cpu', 'DESK CPU intel i9-14900K #', { chip: 'i9-14900K', spec: '인텔(소켓1700) / PBP-MTP: 125-253W' });
+  assert.equal(ok('psu', psu750, { cpu: CPU9800(), gpu: g }), true);
+  assert.equal(ok('psu', psu750, { cpu: i9, gpu: g }), false);
+  const box = part('case', 'DESK CASE 테스트 짧은 파워 자리 #', { spec: 'M-ATX 케이스 / 지원보드규격: M-ATX, M-ITX / VGA 길이: 330mm / CPU쿨러 높이: 160mm / 미니타워 / 지원파워규격: 표준-ATX / 파워 장착 길이: 160mm' });
+  const deep = (d) => part('psu', `POWER 테스트 850W 깊이${d}`, { chip: '850W', spec: `ATX 파워 / 정격출력: 850W / 깊이: ${d}mm` });
+  assert.equal(box.spec.psuLen, 160);
+  assert.equal(deep(180).spec.depth, 180);
+  assert.equal(ok('psu', deep(180), { case: box }), false);
+  assert.equal(ok('psu', deep(150), { case: box }), true);
+});
+
 test('호환: SSD 용량 옵션(512GB는 500GB로)', () => {
   const s512 = part('ssd', 'SSD NVMe M2 512GB (컬러풀 CN600 PRO) #', { chip: '500GB Gen3' });
   assert.equal(ok('ssd', s512, {}, O({ ssdGB: 500 })), true);
@@ -383,48 +437,56 @@ test('정렬: 판매 0 먼저, 그다음 재고 많은 순', () => {
   assert.deepEqual(sorted.map((x) => x.name), ['c', 'a', 'b']);
 });
 
-test('자동 구성: 규칙 안에서 베스트, 되돌아가기, 대수와 제한 부품', () => {
+const pick1 = (groups, sort = 'salesAsc', picks = {}, over = {}) => {
+  const X = SB.prepare(groups, O(over));
+  return SB.topBuilds(X, picks, sort, 1).builds[0];
+};
+const restOf = (b, t) => Object.fromEntries(Object.entries(b).filter(([k]) => k !== t));
+const allOk = (b, opts = O()) => ['cpu', ...SB.ORDER].every((t) => SB.compatible(t, b[t], restOf(b, t), opts).ok);
+
+test('조합: 판매량 적은순 1등 — 판매 합이 가장 적은 맞는 조합, 대수와 제한 부품', () => {
   const groups = shop();
-  const cpu = groups[0];
-  const r = SB.autoBuild(cpu, groups, {}, O());
-  assert.equal(r.failedType, null);
+  const r = pick1(groups);
   const b = r.build;
-  assert.match(b.mb.name, /B850 Pro-A/);          // 판매 0 우선
-  assert.match(b.ram.name, /CORSAIR/);            // 판매 0 우선 (재고는 더 적어도)
+  assert.match(b.mb.name, /B850 Pro-A/);          // 판매 0
+  assert.match(b.ram.name, /CORSAIR/);            // 판매 0 (재고는 더 적어도)
   assert.match(b.case.name, /D7 MESH/);           // ATX 보드라 미니 케이스는 빠짐
   assert.match(b.psu.name, /850/);                // 1300W는 750+300 초과
-  assert.match(b.ssd.name, /KP270/);              // 판매 0 우선
-  const u = SB.countUnits(b, O());
-  assert.equal(u.units, 8);                       // 보드 8개
-  assert.equal(u.limit.type, 'mb');
+  assert.match(b.ssd.name, /KP270/);              // 판매 0
+  assert.equal(r.units, 8);                       // 보드 8개
+  assert.equal(r.limit.type, 'mb');
+  assert.equal(r.sales, groups[0].sales + 0 + 0 + 9 + 3 + 1 + 2 + 0);
   assert.equal(SB.needOf('ram', b.ram, O()), 2);  // 낱개 16GB ×2
+  assert.ok(allOk(b));
 });
 
-test('자동 구성: 고른 칸은 고정, 못 채우면 그 칸을 알려줌', () => {
+test('조합: 고른 칸은 그대로, 못 채우면 남은 조합 0', () => {
   const groups = shop();
-  const cpu = groups[0];
+  const X = SB.prepare(groups, O());
   const fixedMb = groups[1]; // B850M DS3H
-  const r = SB.autoBuild(cpu, groups, { mb: fixedMb }, O());
-  assert.equal(r.build.mb, fixedMb);
+  const r = SB.topBuilds(X, { mb: fixedMb }, 'salesAsc', 5).builds;
+  assert.ok(r.length >= 1);
+  for (const x of r) assert.equal(x.build.mb, fixedMb);
   const noPsu = groups.filter((g) => g.type !== 'psu' || /1300W/.test(g.name));
-  const r2 = SB.autoBuild(cpu, noPsu, {}, O());
-  assert.equal(r2.failedType, 'psu');
+  assert.equal(SB.countSpace(SB.prepare(noPsu, O()), {}).total, 0);
 });
 
-test('자동 구성: 내장그래픽 없음 고정', () => {
+test('조합: 내장그래픽을 고르면 파워(400~700W)가 없어 0, 까닭은 파워 칸에', () => {
   const groups = shop();
-  const r = SB.autoBuild(groups[0], groups, { gpu: SB.NONE_GPU }, O());
-  assert.equal(r.build.gpu, SB.NONE_GPU);
-  assert.equal(r.failedType, 'psu'); // 내장그래픽이면 400~800W인데 850·1300뿐
+  const X = SB.prepare(groups, O());
+  const sp = SB.countSpace(X, { gpu: SB.NONE_GPU });
+  assert.equal(sp.total, 0);
+  const why = SB.whyOut(X, { gpu: SB.NONE_GPU, cpu: groups[0] }, 'psu', groups.find((g) => g.type === 'psu' && /850/.test(g.name)));
+  assert.match(why.join(' '), /내장그래픽 구성은 400~700W/);
 });
 
 test('표시 이름·타이틀', () => {
   const groups = shop();
-  const r = SB.autoBuild(groups[0], groups, {}, O());
-  assert.equal(SB.makeTitle(r.build, O()), 'R7-9800X3D / RX9070XT / 32GB / 1TB');
-  assert.equal(SB.displayName('ram', r.build.ram, O()), 'CORSAIR DDR5-5600 CL40 VENGEANCE GREY (32GB(16GBx2))');
+  const b = pick1(groups).build;
+  assert.equal(SB.makeTitle(b, O()), 'R7-9800X3D / RX9070XT / 32GB / 1TB');
+  assert.equal(SB.displayName('ram', b.ram, O()), 'CORSAIR DDR5-5600 CL40 VENGEANCE GREY (32GB(16GBx2))');
   assert.equal(SB.displayName('cpu', groups[0], O()), 'AMD Ryzen™ 7 9800X3D');
-  assert.equal(SB.makeTitle({ ...r.build, gpu: SB.NONE_GPU, cpu: CPU14400F() }, O()), 'i5-14400F / 내장그래픽 / 32GB / 1TB');
+  assert.equal(SB.makeTitle({ ...b, gpu: SB.NONE_GPU, cpu: CPU14400F() }, O()), 'i5-14400F / 내장그래픽 / 32GB / 1TB');
 });
 
 /* ---------- 상품명 = 데스크탑썸네일 규칙 ----------
@@ -588,46 +650,168 @@ test('용량 자동: 그래픽카드 급에 맞춰 램·SSD (첫 값이 선호),
   assert.deepEqual(p(SB.NONE_GPU, { ramGB: 32, ssdGB: 1000 }), { ram: [32], ssd: [1000] });
 });
 
-test('최소 대수: 판매 0이라도 최소 대수를 못 채우면 뒤로', () => {
+test('최소 대수: 그만큼 못 만드는 부품은 목록·조합에서 빠지고 까닭이 남음', () => {
   const groups = shop();
-  const cpu = groups[0];
-  assert.match(SB.autoBuild(cpu, groups, {}, O({ minUnits: 5 })).build.mb.name, /B850 Pro-A/); // 8대 ≥ 5
-  assert.match(SB.autoBuild(cpu, groups, {}, O({ minUnits: 10 })).build.mb.name, /B850M DS3H/); // 8대 < 10 → 판매 있어도 30개짜리
+  assert.match(pick1(groups, 'salesAsc', {}, { minUnits: 5 }).build.mb.name, /B850 Pro-A/); // 8대 ≥ 5
+  const X = SB.prepare(groups, O({ minUnits: 10 }));
+  assert.match(SB.topBuilds(X, {}, 'salesAsc', 1).builds[0].build.mb.name, /B850M DS3H/); // 8대 < 10
+  assert.match(SB.whyOut(X, {}, 'mb', groups[2]).join(' '), /최소 10대/);
 });
 
-test('추천: 베스트 + 다른 조합(램·케이스·쿨러) + 그래픽카드 모델마다, 서로 다른 구성', () => {
+/* ---------- 단계 필터 ---------- */
+function shop2() {
   const groups = shop();
   groups.push(part('gpu', 'DESK VGA GIGABYTE 지포스 RTX 5070 Ti WINDFORCE OC 16GB #', { stock: 40, sales: 0, spec: 'RTX 5070 Ti / 750W 이상 / 가로(길이): 300mm' }));
-  // 판매 0 케이스가 둘 — 추천마다 덜 쓴 쪽으로 바뀌어야 함(판매 0 우선은 그대로)
   for (const n of ['앱코 U30 (블랙)', '마이크로닉스 WIZMAX 빅타워 (블랙)']) groups.push(part('case', `DESK CASE ${n} #`, { stock: 30, sales: 0, spec: 'ATX 케이스 / 지원보드규격: ATX, M-ATX, M-ITX / VGA 길이: 380mm / CPU쿨러 높이: 165mm / 미들타워 / 지원파워규격: 표준-ATX' }));
-  const recs = SB.recommend(groups[0], groups, {}, O());
-  assert.equal(recs[0].kind, 'best');
-  assert.equal(new Set(recs.map((r) => SB.buildSig(r.build))).size, recs.length); // 같은 구성 두 번 없음
-  const gpus = new Set(recs.map((r) => r.build.gpu.spec.model));
-  assert.ok(gpus.has('RTX5070TI') && gpus.has('RX9070XT'));
-  const cases = new Set(recs.map((r) => r.build.case.key));
-  assert.ok(cases.size >= 2, '케이스도 바뀐 추천이 있어야 함');
-  assert.ok(new Set(recs.map((r) => r.build.ram.key)).size >= 2, '램도 바뀐 추천(다른 조합)이 있어야 함');
-  assert.equal(recs[1].kind, 'mix'); // 베스트 다음은 같은 그래픽카드의 다른 조합
-  assert.equal(recs[1].build.gpu, recs[0].build.gpu);
-  for (const r of recs) {
-    assert.equal(r.failedType, null);
-    assert.equal(r.units, SB.countUnits(r.build, O()).units);
-    for (const t of SB.ORDER) assert.ok(SB.compatible(t, r.build[t], Object.fromEntries(Object.entries(r.build).filter(([k]) => k !== t)), O()).ok, `${r.kind} ${t}`);
+  groups.push(part('cpu', 'DESK CPU AMD 라이젠5-6세대 9600X (그래니트 릿지) #', { chip: '라이젠5 9600X', stock: 20, sales: 4 }));
+  groups.push(part('cooler', 'CPU쿨러 3RSYS Socoool RC1900 ARGB (BLACK) #', { chip: '공랭쿨러', stock: 30, sales: 0, spec: 'CPU 쿨러 / 공랭 / TDP: 220W / 인텔 소켓: LGA1700 / AMD 소켓: AM5, AM4 / 높이: 155mm' }));
+  return groups;
+}
+
+test('필터: 고를수록 남은 조합이 줄고, 아무 단계나 골라도 됨(1·5만, 2·4만)', () => {
+  const groups = shop2();
+  const X = SB.prepare(groups, O());
+  const all = SB.countSpace(X, {}).total;
+  const cpu = groups[0], mb = groups.find((g) => /Pro-A/.test(g.name)), gpu = groups.find((g) => /5070 Ti/.test(g.name)), psu = groups.find((g) => g.type === 'psu' && /850/.test(g.name));
+  const c1 = SB.countSpace(X, { cpu }).total, c12 = SB.countSpace(X, { cpu, mb }).total;
+  assert.ok(all > c1 && c1 > c12 && c12 > 0, `${all} > ${c1} > ${c12}`);
+  for (const picks of [{ cpu, psu }, { mb, gpu }]) {
+    const sp = SB.countSpace(X, picks);
+    assert.ok(sp.total > 0 && sp.total < all);
+    const r = SB.topBuilds(X, picks, 'salesAsc', 50).builds;
+    assert.equal(r.length, Math.min(50, sp.total));
+    for (const x of r) { for (const [t, g] of Object.entries(picks)) assert.equal(x.build[t], g); assert.ok(allOk(x.build)); }
   }
 });
 
-test('추천: 고정한 칸은 모든 추천에서 그대로', () => {
-  const groups = shop();
-  const fixedMb = groups[1];
-  const recs = SB.recommend(groups[0], groups, { mb: fixedMb }, O());
-  assert.ok(recs.length >= 1);
-  for (const r of recs) assert.equal(r.build.mb, fixedMb);
+test('필터: 부품별 조합 수를 더하면 칸마다 남은 조합 수와 같음, 0인 부품은 고른 것과 안 맞음', () => {
+  const groups = shop2();
+  const X = SB.prepare(groups, O());
+  const picks = { cpu: groups[0] };
+  const sp = SB.countSpace(X, picks);
+  for (const t of ['cpu', ...SB.ORDER]) assert.equal(sp.n[t].reduce((a, b) => a + b, 0), sp.total, t);
+  const i = X.dom.case.findIndex((g) => /스텔라 미니/.test(g.name));
+  assert.equal(sp.n.case[i], 0); // 미니 케이스(쿨러 150mm)에 들어갈 쿨러가 없음(159·155mm)
+});
+
+test('정렬: 네 가지 순서 — 판매량 합·만들 수 있는 대수, 부품 목록도 같은 기준', () => {
+  const groups = shop2();
+  const X = SB.prepare(groups, O());
+  const seq = (sort) => SB.topBuilds(X, {}, sort, 30).builds;
+  const mono = (arr, f) => arr.every((x, i) => i === 0 || f(arr[i - 1], x));
+  assert.ok(mono(seq('salesDesc'), (a, b) => a.sales > b.sales || (a.sales === b.sales && a.units >= b.units)));
+  assert.ok(mono(seq('salesAsc'), (a, b) => a.sales < b.sales || (a.sales === b.sales && a.units >= b.units)));
+  assert.ok(mono(seq('stockDesc'), (a, b) => a.units > b.units || (a.units === b.units && a.sales <= b.sales)));
+  assert.ok(mono(seq('stockAsc'), (a, b) => a.units < b.units || (a.units === b.units && a.sales <= b.sales)));
+  const ssd = groups.filter((g) => g.type === 'ssd');
+  assert.match(SB.sortParts('ssd', ssd, 'salesDesc', O())[0].name, /Predator/);
+  assert.match(SB.sortParts('ssd', ssd, 'stockAsc', O())[0].name, /KP270/);
+  assert.deepEqual(Object.keys(SB.SORTS), ['salesDesc', 'salesAsc', 'stockDesc', 'stockAsc']);
+  assert.deepEqual(SB.STEPS.map((s) => `${s.no}${s.type}`), ['1cpu', '2mb', '2-2case', '3ram', '3ssd', '4gpu', '4-2cooler', '5psu']);
+});
+
+// 무작위 작은 재고 — 스펙을 직접 넣어 규칙 가지를 골고루 건드린다
+function rng(seed) { let s = seed >>> 0; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; }
+function fuzzShop(seed, per) {
+  const r = rng(seed), pick = (a) => a[Math.floor(r() * a.length)], chance = (p) => r() < p;
+  const fam = pick(['am5', 'lga1700', 'lga1851']);
+  const groups = [];
+  const add = (type, i, spec) => groups.push({ key: `${type}:${i}`, type, name: `${type} ${i}`, codes: [], stock: 1 + Math.floor(r() * 12), sales: chance(0.4) ? 0 : Math.floor(r() * 6), spec });
+  const COLOR = () => pick([null, null, 'white', 'black']);
+  for (let i = 0; i < per; i++) {
+    const tdp = pick([65, 105, 120, 125, 170]);
+    add('cpu', i, { vendor: fam === 'am5' ? 'amd' : 'intel', platform: chance(0.08) ? null : fam === 'am5' ? pick(['r7000', 'r9000']) : fam === 'lga1700' ? pick(['i12', 'i13', 'i14']) : 'u200', socket: fam === 'am5' ? 'AM5' : fam === 'lga1700' ? 'LGA1700' : 'LGA1851', tier: 1 + Math.floor(r() * 4), igpu: pick([true, false, true, null]), tdp, power: pick([tdp, 150, 180, 253]), short: `C${i}${chance(0.4) ? 'K' : ''}` });
+  }
+  for (let i = 0; i < per; i++) add('mb', i, { chipset: `X${i}`, gen: chance(0.06) ? null : pick(fam === 'am5' ? ['600a', '800a'] : fam === 'lga1700' ? ['600i', '700i'] : ['800i']), ddr: fam === 'lga1700' ? pick(['DDR4', 'DDR5']) : 'DDR5', form: pick(['ATX', 'M-ATX', 'M-ITX']), entry: chance(0.3), flagship: chance(0.2), oc: chance(0.3), color: COLOR(), maxMem: pick([null, 64, 128, 256]), video: pick([true, true, false, null]) });
+  for (let i = 0; i < per; i++) add('ram', i, { ddr: pick(['DDR5', 'DDR5', 'DDR4']), stickGB: pick([8, 16, 16, 24, 32]), perUnit: pick([1, 2]), noUltra: chance(0.15), color: COLOR() });
+  const SCORE = { RTX5060: 2, RTX5060TI: 2.5, RTX5070: 3, RTX5070TI: 4, RTX5080: 4.5, RTX5090: 5, RX9060XT: 2.5, RX9070XT: 4, GTX1650: 1 };
+  const PSU = { RTX5060: 550, RTX5060TI: 600, RTX5070: 650, RTX5070TI: 750, RTX5080: 850, RTX5090: 1000, RX9060XT: 600, RX9070XT: 750, GTX1650: 300 };
+  for (let i = 0; i < per; i++) {
+    const model = pick(Object.keys(SCORE)), p16 = chance(0.4);
+    add('gpu', i, { model: chance(0.05) ? null : model, vram: 16, score: SCORE[model], psuW: chance(0.1) ? null : PSU[model], length: pick([null, 250, 300, 340]), color: COLOR(), pin8: p16 ? 0 : pick([null, 1, 2, 3]), pin16: p16, adapter: chance(0.7) });
+  }
+  for (let i = 0; i < per; i++) add('case', i, { boards: chance(0.05) ? null : pick([['ATX', 'M-ATX', 'M-ITX'], ['M-ATX', 'M-ITX'], ['M-ITX']]), gpuMax: pick([null, 300, 330, 400]), coolerMax: pick([null, 150, 170]), psus: pick([['ATX'], ['ATX', 'SFX'], null]), size: pick(['미들타워', '미니타워', '큐브', null]), radMax: pick([null, 240, 360]), psuLen: pick([null, 150, 170, 200]), color: COLOR() });
+  for (let i = 0; i < per; i++) {
+    const aio = chance(0.35);
+    add('cooler', i, { kind: aio ? 'aio' : 'air', tdp: pick([null, 65, 150, 220, 280]), sockets: chance(0.06) ? null : pick([['AM5', 'AM4', 'LGA1700', 'LGA1851'], ['AM5', 'AM4'], ['LGA1700', 'LGA1851']]), height: aio ? null : pick([null, 150, 160, 175]), radiator: aio ? pick([240, 360]) : null, color: COLOR() });
+  }
+  for (let i = 0; i < per; i++) {
+    const p8 = pick([null, 1, 2, 3, 4]);
+    add('psu', i, { watt: chance(0.04) ? null : pick([400, 500, 600, 700, 750, 850, 1000, 1300]), form: pick(['ATX', 'ATX', 'SFX']), color: COLOR(), pcie8: p8, pcie16: p8 == null ? null : pick([0, 1]), depth: pick([null, 140, 160, 180]) });
+  }
+  for (let i = 0; i < per; i++) add('ssd', i, { capGB: chance(0.05) ? null : pick([500, 1000, 2000]), iface: 'Gen4' });
+  return groups;
+}
+const T8 = ['cpu', 'mb', 'ram', 'gpu', 'case', 'cooler', 'psu', 'ssd'];
+// 정답: 8칸을 전부 늘어놓고 칸마다 compatible(칸, 부품, 나머지 7칸) — 화면 '구성 결과'와 같은 판정
+function bruteAll(groups, opts, picks) {
+  const dom = {};
+  for (const t of T8) dom[t] = (t === 'gpu' ? [SB.NONE_GPU] : []).concat(groups.filter((g) => g.type === t)).filter((g) => !picks[t] || picks[t] === g);
+  const min = Math.max(1, opts.minUnits || 1), all = [], cur = {};
+  (function rec(i) {
+    if (i === T8.length) {
+      for (const t of T8) { if (!cur[t].none && SB.capOf(t, cur[t], opts) < min) return; if (!SB.compatible(t, cur[t], restOf(cur, t), opts).ok) return; }
+      all.push({ ...cur });
+      return;
+    }
+    for (const g of dom[T8[i]]) { cur[T8[i]] = g; rec(i + 1); }
+  })(0);
+  return all;
+}
+function comboKey(b, sort, opts) {
+  return SB.SORTS[sort].keys.map(([m, d]) => d * T8.reduce((v, t) => (m === 'sales' ? v + (b[t].none ? 0 : b[t].sales || 0) : Math.min(v, SB.capOf(t, b[t], opts))), m === 'sales' ? 0 : Infinity));
+}
+const keyCmp = (a, b) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] - b[i]; return 0; };
+
+test('필터 검증: 작은 재고 수백 벌을 8칸 전부 늘어놓은 답과 — 남은 조합 수·부품별 조합 수·정렬 순서가 모두 같음', () => {
+  const OPTS = [{}, { color: false }, { gen: 'adjacent' }, { gpuTier: false }, { ramGB: 32 }, { ssdGB: 1000 }, { minUnits: 3 }, { color: false, gpuTier: false, gen: 'adjacent' }];
+  let cases = 0, nonzero = 0;
+  for (let seed = 1; seed <= 14; seed++) {
+    const groups = fuzzShop(seed * 7919, 3);
+    for (const over of OPTS) {
+      const opts = O(over), X = SB.prepare(groups, opts), r = rng(seed * 31 + cases);
+      const pickSets = [{}];
+      for (let p = 0; p < 2; p++) { const ps = {}; for (const t of T8) if (r() < 0.25) { const c = groups.filter((g) => g.type === t); ps[t] = t === 'gpu' && r() < 0.3 ? SB.NONE_GPU : c[Math.floor(r() * c.length)]; } pickSets.push(ps); }
+      for (const picks of pickSets) {
+        cases++;
+        const truth = bruteAll(groups, opts, picks), sp = SB.countSpace(X, picks), tag = `seed ${seed} ${JSON.stringify(over)} picks ${Object.keys(picks)}`;
+        if (truth.length) nonzero++;
+        assert.equal(Math.round(sp.total), truth.length, tag);
+        for (const t of T8) {
+          const exp = new Map();
+          for (const b of truth) exp.set(b[t].key, (exp.get(b[t].key) || 0) + 1);
+          X.dom[t].forEach((g, i) => assert.equal(Math.round(sp.n[t][i]), exp.get(g.key) || 0, `${tag} ${t} ${g.key}`));
+          for (const k of exp.keys()) assert.ok(X.at[t].has(k), `${tag} ${t} ${k} 빠짐`);
+        }
+        for (const sort of Object.keys(SB.SORTS)) {
+          const want = truth.map((b) => comboKey(b, sort, opts)).sort(keyCmp).slice(0, 12);
+          for (const enumMax of [undefined, 0]) { // 전부 늘어놓기 / 탐색 두 길 다
+            const got = SB.topBuilds(X, picks, sort, 12, sp, enumMax).builds;
+            assert.equal(got.length, want.length, `${tag} ${sort}`);
+            got.forEach((x, i) => { assert.ok(allOk(x.build, opts), `${tag} ${sort} #${i}`); assert.deepEqual(comboKey(x.build, sort, opts), want[i], `${tag} ${sort} #${i}`); });
+          }
+        }
+      }
+    }
+  }
+  assert.ok(nonzero >= 20, `조합이 있는 경우가 너무 적음(${nonzero}/${cases})`);
+});
+
+test('까닭: 빠진 부품은 조건 → 고른 부품과 안 맞음 → 나머지 칸 순서로 알려줌', () => {
+  const groups = shop2();
+  const X = SB.prepare(groups, O());
+  const mini = groups.find((g) => /스텔라 미니/.test(g.name)), proA = groups.find((g) => /Pro-A/.test(g.name));
+  assert.match(SB.whyOut(X, { mb: proA }, 'case', mini).join(' '), /M-ATX|ATX 보드/);
+  assert.match(SB.whyOut(X, {}, 'case', mini).join(' '), /나머지 칸/);
+  const white = part('case', 'DESK CASE 화이트 케이스 (화이트) #', { spec: 'ATX 케이스 / 지원보드규격: ATX, M-ATX, M-ITX / VGA 길이: 400mm / CPU쿨러 높이: 170mm / 미들타워 / 지원파워규격: 표준-ATX' });
+  const black = groups.find((g) => /RC1900/.test(g.name));
+  const X2 = SB.prepare(groups.concat(white), O());
+  assert.match(SB.whyOut(X2, { cooler: black }, 'case', white).join(' '), /색 안 맞음/);
 });
 
 test('대표이미지: 썸네일 줄(GPU·SSD·MEMORY·M/B·CPU)과 파일 이름, 내장그래픽이면 GPU 줄 없음', () => {
   const groups = shop();
-  const b = SB.autoBuild(groups[0], groups, {}, O()).build;
+  const b = pick1(groups).build;
   assert.deepEqual(SB.thumbRows(b, O()).map((r) => r.label), ['GPU', 'SSD', 'MEMORY', 'M/B', 'CPU']);
   assert.deepEqual(SB.thumbRows(b, O(), (t) => `이름-${t}`).map((r) => r.text), ['이름-gpu', '이름-ssd', '이름-ram', '이름-mb', '이름-cpu']);
   assert.equal(SB.thumbFileName(b, O()), '9800X3D_RX9070XT_32GB');

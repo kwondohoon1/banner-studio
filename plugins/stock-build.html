@@ -62,7 +62,6 @@ label.drop.over{border-color:var(--dark);background:#f0f1e6}
 .btn{border:1px solid var(--line2);background:#fff;border-radius:9px;padding:6px 10px;font:inherit;cursor:pointer;color:var(--ink)}
 .btn:hover{border-color:#8f9188}
 .btn.dark{background:var(--dark);color:#fff;border-color:var(--dark)}
-.picker{margin-top:8px;border-top:1px solid #efefea;padding-top:8px}
 .result{background:var(--dark);color:#fff;border-radius:14px;padding:14px 16px}
 .result .big{font-size:28px;font-weight:900;letter-spacing:-.5px}
 .result .big small{font-size:13px;font-weight:700;color:#c9cbc2;margin-left:6px}
@@ -86,11 +85,11 @@ label.drop.over{border-color:var(--dark);background:#f0f1e6}
 .rec{background:#fff;border:1px solid var(--line);border-radius:12px;padding:9px 11px;cursor:pointer;display:flex;gap:10px;align-items:center}
 .rec:hover{border-color:#8f9188}
 .rec.on{background:var(--sel);border-color:#b9cf6a}
-.rec.dead{cursor:default;color:var(--bad)}
 .rec .body{flex:1;min-width:0}
 .rec .ttl{display:flex;gap:6px;align-items:center;min-width:0}
 .rec .ttl b{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rec .parts{font-size:10.5px;color:var(--muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rec .parts.diff{white-space:normal;color:#55574f}
 .rec .units{flex:none;text-align:right;line-height:1.2;font-size:11px;font-weight:700}
 .rec .units b{font-size:19px;font-weight:900}
 .rec .units small{display:block;font-size:10px;color:var(--muted);font-weight:500}
@@ -98,6 +97,36 @@ label.drop.over{border-color:var(--dark);background:#f0f1e6}
 .pthumb{position:relative}
 .pthumb.icon{background-size:74%}
 .pthumb.icon span{position:absolute;right:3px;bottom:0;font-size:12px}
+.count{background:var(--dark);color:#fff;border-radius:14px;padding:13px 16px;display:flex;align-items:center;gap:10px}
+.count.zero{background:#3a2a22}
+.count .k{font-size:10.5px;color:#c9cbc2;font-weight:700}
+.count .n{font-size:26px;font-weight:900;letter-spacing:-.5px;line-height:1.2}
+.count .n small{font-size:13px;font-weight:700;color:#c9cbc2;margin-left:3px}
+.count .x{font-size:10.5px;color:#b3b5ac;margin-top:2px;line-height:1.45}
+.count .sp{flex:1}
+.count .btn{flex:none;background:transparent;color:#fff;border-color:#5b5d55}
+.count .btn:hover{border-color:#a9aba2}
+.steps{display:grid;gap:6px;margin-top:8px}
+.st{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.st.open{border-color:#a9aba2}
+.st-head{display:flex;align-items:center;gap:9px;padding:9px 11px;cursor:pointer;min-height:42px}
+.st-head:hover{background:#fafaf6}
+.st-no{flex:none;min-width:30px;height:22px;padding:0 7px;border-radius:99px;background:#ecede7;color:#5c5e56;font-size:10.5px;font-weight:800;display:grid;place-items:center}
+.st.picked .st-no{background:var(--dark);color:var(--lime)}
+.st-lab{flex:none;width:64px;font-weight:700}
+.st-val{flex:1;min-width:0;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st.picked .st-val{color:var(--ink);font-weight:600}
+.st-val .bad{color:var(--bad)}
+.st-arr{flex:none;color:#a9aba2;font-size:10px}
+.st-x{flex:none;width:24px;height:24px;border:0;border-radius:99px;background:#ecede7;color:#5c5e56;font:inherit;cursor:pointer}
+.st-x:hover{background:#dcddd5;color:var(--ink)}
+.st-body{border-top:1px solid #efefea;padding:8px}
+.st-body .list{max-height:320px}
+.item .qty .c{color:var(--ink);font-weight:800;font-size:12px}
+.item.out{cursor:default}
+.item.out:hover{background:transparent}
+.item.toggle{justify-content:center;color:var(--muted);font-weight:600;background:#fafaf6}
+.warns li.ok{border-color:#cfe3a0;color:#3d5212}
 .hide{display:none!important}
 </style>
 </head>
@@ -115,23 +144,28 @@ label.drop.over{border-color:var(--dark);background:#f0f1e6}
       <div class="seg" id="genSeg"><button data-v="strict" class="on">같은 세대만</button><button data-v="adjacent">앞뒤 세대까지</button></div></div>
     <div class="opt"><span class="k">램 총 용량 (2개 꽂기)</span><select id="ramSel"><option value="auto" selected>자동 (그래픽카드 급)</option><option value="16">16GB</option><option value="32">32GB</option><option value="48">48GB</option><option value="64">64GB</option></select></div>
     <div class="opt"><span class="k">SSD 용량</span><select id="ssdSel"><option value="auto" selected>자동 (그래픽카드 급)</option><option value="500">500GB</option><option value="1000">1TB</option><option value="2000">2TB</option></select></div>
-    <div class="opt wide"><span class="k">최소 대수 — 이보다 적게 나오는 부품은 뒤로 미뤄요</span>
-      <div class="seg" id="minSeg"><button data-v="1">1대</button><button data-v="3">3대</button><button data-v="5" class="on">5대</button><button data-v="10">10대</button></div></div>
+    <div class="opt wide"><span class="k">최소 대수 — 이보다 적게 만들 수 있는 부품은 빼요</span>
+      <div class="seg" id="minSeg"><button data-v="1" class="on">1대</button><button data-v="3">3대</button><button data-v="5">5대</button><button data-v="10">10대</button></div></div>
     <div class="opt"><label class="chk"><input type="checkbox" id="tierChk" checked> CPU·그래픽카드 급 맞추기</label></div>
     <div class="opt"><label class="chk"><input type="checkbox" id="colorChk" checked> 색 맞추기 (화이트↔블랙)</label></div>
   </div>
 
-  <div class="step"><b>CPU 고르기 (필수)</b><span class="num">03 CPU</span></div>
-  <input type="search" id="cpuQ" placeholder="코드나 상품명 (예: 9800X3D, WD03-0426)" autocomplete="off">
-  <div class="list" id="cpuList"><div class="empty">엑셀을 먼저 올려 주세요</div></div>
+  <div class="step"><b>단계별로 고르기</b><span class="num">03 FILTER</span></div>
+  <div class="count" id="count"></div>
+  <div class="opt wide" style="margin-top:8px"><span class="k">나오는 순서 — 부품 목록·조합 모두</span><div class="seg" id="sortSeg"></div></div>
+  <div class="hint">어느 단계부터, 몇 개를 골라도 돼요(1·5만, 2·4만도 OK). 고를 때마다 8칸이 서로 다 맞는 조합만 남고, 목록에는 남은 조합에 들어가는 부품만 나와요.</div>
+  <div class="steps" id="steps"></div>
+
+  <div id="combosWrap" class="hide">
+    <div class="step"><b>조합</b><span class="num">04 BUILDS</span></div>
+    <div class="hint" style="margin-top:0">위 순서대로 앞선 조합이에요. 누르면 아래 부품 칸과 이미지에 들어가요.</div>
+    <div class="recs" id="combos" style="margin-top:8px"></div>
+    <button class="ghost hide" id="moreBtn">10개 더 보기</button>
+  </div>
 
   <div id="partsWrap" class="hide">
-    <div class="step"><b>추천 구성</b><span class="num">04 PICKS</span></div>
-    <div class="hint" style="margin-top:0">그래픽카드·램·케이스가 서로 다른 구성을 여러 개 뽑았어요. 누르면 아래 부품 칸에 들어가요. 램·SSD 용량은 '자동'이면 그래픽카드 급에 맞춰요.</div>
-    <div class="recs" id="recs"></div>
-
     <div class="step"><b>부품 구성</b><span class="num">05 PARTS</span></div>
-    <div class="hint" style="margin-top:0">안 고른 칸은 <b>판매 없는 것 → 재고 많은 것</b> 순으로 호환되는 베스트를 자동으로 채워요. [바꾸기]로 직접 고르면 그 칸은 고정돼요.</div>
+    <div class="hint" style="margin-top:0">고른 조합의 부품이에요. 이름은 바로 고칠 수 있고, 사진은 눌러 올리거나 끌어다 놓으면 바뀌어요.</div>
     <div id="slots"></div>
 
     <div class="step"><b>구성 결과</b><span class="num">06 RESULT</span></div>
@@ -183,8 +217,9 @@ const state = {
   groups: [], printedAt: '', fileName: '',
   catalogs: null, catalogNote: '',
   opts: { ...SB.DEFAULT_OPTS },
-  cpuKey: null, locked: {}, build: {}, failedType: null, recs: [], prefer: null,
-  names: {}, picker: null, pickerQ: '',
+  X: null, picks: {}, sort: 'salesAsc', open: SB.STEPS[0].type, q: '', showOut: false,
+  space: null, combos: [], comboN: 10, build: {},
+  names: {},
   title: '', titleEdited: false, date: '', time: '', bgRemove: true,
 };
 const imgStore = new Map(); // 묶음 key → {status, from, orig, ow, oh, proc, w, h}
@@ -290,9 +325,6 @@ function partIcon(type, ink, hole){
       + R(33, 80, 6, 9, 1) + R(47, 80, 6, 9, 1) + R(61, 80, 6, 9, 1) + R(28, 88, 44, 6, 2);
     case 'case': return R(26, 5, 48, 88, 4) + R(32, 12, 32, 58, 2, hole) + R(40, 20, 14, 14, 2) + R(35, 46, 26, 7, 1.5)
       + R(68, 12, 2.5, 76, 1, hole) + Ci(50, 82, 3.5, hole) + R(28, 93, 9, 3, 1) + R(63, 93, 9, 3, 1);
-    case 'medal': return `<path d="M31 4 h15 l-3 34 h-16 z" fill="#b8860b"/><path d="M69 4 h-15 l3 34 h16 z" fill="#9a6f08"/>`
-      + Ci(50, 60, 31, '#d4a017') + Ci(50, 60, 25, '#f5c842')
-      + `<text x="50" y="61.5" font-family="Pretendard, Arial, sans-serif" font-size="36" font-weight="900" fill="#a87b06" text-anchor="middle" dominant-baseline="central">1</text>`;
   }
   return '';
 }
@@ -352,7 +384,7 @@ function buildSVG(){
       const startY = y + cellH*0.83 - (wr.lines.length-1)*wr.size*0.62;
       wr.lines.forEach((ln, li) => body.push(T(ln, x+cellW/2, startY + li*wr.size*1.3, { size:wr.size, weight:700, fill:'#1b1b1b', anchor:'middle' })));
     } else {
-      body.push(iconAt('medal', x+cellW/2, y+cellH*0.36, 92, '#1f1f1f', '#f5f5f5'));
+      body.push(T('🛠️', x+cellW/2, y+cellH*0.36, { size:46, anchor:'middle', fill:'#333' }));
       const svc = ['한성 슈컴 조립PC 1년 보증', '무상 출장 방문서비스'];
       const sy = y + cellH*0.66;
       svc.forEach((ln, li) => body.push(T(ln, x+cellW/2, sy + li*19, { size:13.5, weight:700, fill:'#222', anchor:'middle' })));
@@ -859,7 +891,7 @@ async function thumbReady(){
   for (let i = 0; i < 40 && !thumbCaseCache.get(thumbCaseKey()); i++){ thumbCase(); await new Promise(r => setTimeout(r, 100)); }
 }
 async function thumbJpg(){
-  if (!state.build.cpu){ setStatus('CPU를 먼저 골라 주세요.', '#thumbStatus'); return; }
+  if (!state.build.cpu){ setStatus('조합을 먼저 골라 주세요.', '#thumbStatus'); return; }
   const btn = $('#thumbJpg'); btn.disabled = true;
   try {
     await thumbReady();
@@ -882,36 +914,176 @@ async function thumbJpg(){
   btn.disabled = false;
 }
 
-/* ---------- 추천 구성 ---------- */
-const KIND = { best:'베스트', gpu:'다른 그래픽카드', igpu:'내장그래픽', mix:'다른 조합' };
-function keysOf(build, except){
-  const s = new Set();
-  for (const t of SB.ORDER){ const g = build[t]; if (g && !g.none && t !== except) s.add(g.key); }
-  return s;
+/* ---------- 단계 필터 ----------
+ * 칸마다 고르면(아무 단계, 아무 순서) 엔진이 '8칸이 서로 다 맞는 조합' 수를 정확히 세고,
+ * 칸 목록에는 남은 조합에 들어가는 부품만, 그 부품이 들어간 조합 수와 함께 보여준다. */
+const STEP_TYPES = SB.STEPS.map(s => s.type);
+// 큰 수는 만·억·조 두 자리까지 (예: 4,331억 7,769만) — 정확한 수는 아래 작은 글씨로
+function fmtKo(n){
+  n = Math.round(n);
+  if (n < 10000) return n.toLocaleString();
+  const parts = []; let rest = n;
+  for (const [u, l] of [[1e12,'조'],[1e8,'억'],[1e4,'만'],[1,'']]){ const q = Math.floor(rest / u); rest -= q * u; parts.push([q, l]); }
+  const i = parts.findIndex(p => p[0] > 0);
+  return parts.slice(i, i + 2).filter(p => p[0] > 0 && p[1]).map(p => p[0].toLocaleString() + p[1]).join(' ');
 }
-function renderRecs(){
-  const box = $('#recs');
-  if (!state.recs.length){ box.innerHTML = ''; return; }
-  const sig = SB.buildSig(state.build);
-  box.innerHTML = state.recs.map((r, i) => {
-    if (r.failedType) return `<div class="rec dead"><div class="body"><div class="ttl"><span class="tag bad">구성 불가</span><b>${esc(LABEL[r.failedType])}: 지금 조건에 맞는 재고가 없어요</b></div></div></div>`;
-    const b = r.build;
-    const nm = t => (b[t] ? (b[t].none ? '내장그래픽' : SB.displayName(t, b[t], state.opts)) : '');
-    const parts = ['ram', 'case', 'cooler', 'psu'].map(nm).filter(Boolean).join(' · ');
-    const total = SB.ORDER.filter(t => b[t] && !b[t].none).length;
-    const tag = r.kind === 'best' ? '<span class="tag best">베스트</span>' : `<span class="tag">${KIND[r.kind] || ''}</span>`;
-    return `<div class="rec${SB.buildSig(b) === sig ? ' on' : ''}" data-rec="${i}">
-      <div class="body"><div class="ttl">${tag}<b>${esc(r.title)}</b></div>
-        <div class="parts">${esc(parts)}</div>
-        <div class="parts">판매 없는 부품 ${r.dead}/${total} · 제한 ${esc(r.limit ? LABEL[r.limit.type] : '-')}</div></div>
-      <div class="units"><b>${r.units}</b>대<small>최대</small></div></div>`;
+// 목록용 짧은 표기 (예: 4,331억 · 9.8만)
+function fmtShort(n){
+  n = Math.round(n);
+  if (n < 10000) return n.toLocaleString();
+  for (const [u, l] of [[1e12,'조'],[1e8,'억'],[1e4,'만']]) if (n >= u){ const v = n / u; return (v < 10 ? Math.floor(v * 10) / 10 : Math.floor(v)).toLocaleString() + l; }
+}
+const partName = (t, g) => (g.none ? NONE_NAME : SB.displayName(t, g, state.opts));
+function pickObjs(except){
+  const out = {}, X = state.X; if (!X) return out;
+  for (const t of STEP_TYPES){
+    const k = state.picks[t];
+    if (k && t !== except && X.at[t].has(k)) out[t] = X.dom[t][X.at[t].get(k)];
+  }
+  return out;
+}
+// 엑셀·조건이 바뀌면 판정 준비부터 다시 (고른 부품이 조건에서 빠지면 그 칸은 비움)
+function reprepare(){
+  if (!state.groups.length){ state.X = null; state.space = null; state.combos = []; selectBuild(null); renderFunnel(); renderCombos(); return; }
+  state.X = SB.prepare(state.groups, state.opts);
+  const dropped = STEP_TYPES.filter(t => state.picks[t] && !state.X.at[t].has(state.picks[t]));
+  dropped.forEach(t => delete state.picks[t]);
+  if (dropped.length) setStatus(`바뀐 조건에 안 맞아 고른 ${dropped.map(t => LABEL[t]).join('·')}을(를) 뺐어요.`);
+  refilter();
+}
+// 고른 게 바뀌면 남은 조합 수·칸 목록·조합 목록 다시
+function refilter(){
+  if (!state.X) return;
+  state.space = SB.countSpace(state.X, pickObjs());
+  state.comboN = 10;
+  loadCombos(true);
+  renderFunnel();
+}
+function loadCombos(selectFirst){
+  const r = SB.topBuilds(state.X, pickObjs(), state.sort, state.comboN, state.space);
+  state.combos = r.builds;
+  if (selectFirst) selectBuild(state.combos[0] || null);
+  renderCombos();
+}
+function selectBuild(c){
+  state.build = c ? { ...c.build } : {};
+  state.titleEdited = false;
+  state.title = c ? SB.makeTitle(state.build, state.opts) : '';
+  if (c) ensureImages();
+  renderAll();
+}
+function renderFunnel(){ renderCount(); renderSteps(); }
+function renderCount(){
+  const box = $('#count');
+  if (!state.X){ box.className = 'count'; box.innerHTML = '<div><div class="k">남은 조합</div><div class="n">—</div><div class="x">엑셀을 먼저 올려 주세요</div></div>'; return; }
+  const n = state.space.total, picked = STEP_TYPES.filter(t => state.picks[t]).length;
+  box.className = 'count' + (n ? '' : ' zero');
+  box.innerHTML = `<div><div class="k">남은 조합 · ${picked}/${STEP_TYPES.length}칸 고름</div>
+      <div class="n">${fmtKo(n)}<small>개</small></div>
+      <div class="x">${n ? `${Math.round(n).toLocaleString()}개 — 8칸이 서로 다 맞는 조합` : '고른 부품끼리 맞는 조합이 없어요. 고른 칸을 빼거나 조건을 바꿔 보세요'}</div></div>
+    <span class="sp"></span>${picked ? '<button class="btn" id="resetPicks">처음부터</button>' : ''}`;
+  const rb = $('#resetPicks');
+  if (rb) rb.onclick = () => { state.picks = {}; state.open = STEP_TYPES[0]; state.q = ''; state.showOut = false; refilter(); };
+}
+function renderSteps(){
+  const box = $('#steps');
+  if (!state.X){ box.innerHTML = ''; return; }
+  const picks = pickObjs();
+  box.innerHTML = SB.STEPS.map(s => {
+    const t = s.type, g = picks[t], open = state.open === t, n = state.space.n[t];
+    let fit = 0; for (let i = 0; i < n.length; i++) if (n[i] > 0.5) fit++;
+    const val = g ? esc(partName(t, g)) : fit ? `맞는 부품 ${fit}개` : '<span class="bad">맞는 부품 없음</span>';
+    return `<div class="st${g ? ' picked' : ''}${open ? ' open' : ''}">
+      <div class="st-head" data-head="${t}"><span class="st-no">${s.no}</span><span class="st-lab">${LABEL[t]}</span><span class="st-val">${val}</span>
+        ${g ? `<button class="st-x" data-unpick="${t}" title="이 칸 빼기">✕</button>` : `<span class="st-arr">${open ? '▲' : '▼'}</span>`}</div>
+      ${open ? `<div class="st-body"><input type="search" class="stq" placeholder="코드나 상품명으로 찾기" value="${esc(state.q)}" autocomplete="off"><div class="list" id="stList">${stepItems(t)}</div></div>` : ''}
+    </div>`;
   }).join('');
-  box.querySelectorAll('[data-rec]').forEach(el => el.onclick = () => {
-    const r = state.recs[+el.dataset.rec];
-    state.build = r.build; state.failedType = r.failedType; state.prefer = keysOf(r.build); state.picker = null;
-    if (!state.titleEdited) state.title = SB.makeTitle(state.build, state.opts);
-    ensureImages(); renderAll();
+  box.querySelectorAll('[data-head]').forEach(el => el.onclick = e => {
+    if (e.target.closest('[data-unpick]')) return;
+    const t = el.dataset.head;
+    state.open = state.open === t ? null : t; state.q = ''; state.showOut = false;
+    renderSteps();
   });
+  box.querySelectorAll('[data-unpick]').forEach(b => b.onclick = () => {
+    const t = b.dataset.unpick;
+    delete state.picks[t]; state.open = t; state.q = ''; state.showOut = false;
+    refilter();
+  });
+  const q = box.querySelector('.stq');
+  if (q) q.addEventListener('input', e => { state.q = e.target.value; $('#stList').innerHTML = stepItems(state.open); bindItems(); });
+  bindItems();
+}
+// 열린 칸의 부품 목록 — 이미 고른 칸이면 '그 칸을 비웠을 때' 기준이라 다른 부품으로 바꿀 수 있다
+function stepItems(t){
+  const X = state.X, others = pickObjs(t);
+  const sp = state.picks[t] ? SB.countSpace(X, others) : state.space;
+  const q = state.q.trim();
+  const hit = q ? new Set(SB.search(state.groups, t, q).map(g => g.key)) : null;
+  const shown = g => !hit || (g.none ? /내장/.test(q) : hit.has(g.key));
+  const fit = [], out = [], cnt = new Map();
+  let none = null;
+  X.dom[t].forEach((g, i) => {
+    if (!shown(g)) return;
+    const n = sp.n[t][i];
+    if (n > 0.5){ cnt.set(g.key, n); if (g.none) none = g; else fit.push(g); }
+    else if (!g.none) out.push(g);
+  });
+  for (const g of state.groups) if (g.type === t && !X.at[t].has(g.key) && shown(g)) out.push(g);
+  const row = g => {
+    const sub = g.none ? '그래픽카드 없이 CPU 내장 그래픽으로' : g.codes.map(c => c.code).join(', ') + (g.danawa ? '' : ' · 다나와 짝 없음');
+    const stock = g.none ? '' : `<br>재고 ${g.stock} · 판매 ${g.sales}`;
+    return `<div class="item${state.picks[t] === g.key ? ' on' : ''}" data-pick="${esc(g.key)}">
+      <div class="nm"><b>${esc(partName(t, g))}</b><small>${esc(sub)}</small></div>
+      <div class="qty">조합 <span class="c">${fmtShort(cnt.get(g.key))}</span>${stock}</div></div>`;
+  };
+  let html = (none ? row(none) : '') + SB.sortParts(t, fit, state.sort, state.opts).map(row).join('');
+  if (!none && !fit.length) html += `<div class="empty">${q ? '찾는 부품이 없어요' : '남은 조합에 들어가는 부품이 없어요'}</div>`;
+  if (out.length){
+    html += `<div class="item toggle" data-out>${state.showOut ? '안 맞는 부품 숨기기' : `안 맞는 부품 ${out.length}개 보기 (까닭 포함)`}</div>`;
+    if (state.showOut) html += SB.sortParts(t, out, state.sort, state.opts).map(g => `<div class="item out">
+      <div class="nm"><b>${esc(partName(t, g))}</b><small class="why">${esc(SB.whyOut(X, others, t, g).join(' · '))}</small></div>
+      <div class="qty">재고 ${g.stock}<br>판매 ${g.sales}</div></div>`).join('');
+  }
+  return html;
+}
+function bindItems(){
+  document.querySelectorAll('#stList [data-pick]').forEach(el => el.onclick = () => {
+    const t = state.open;
+    state.picks[t] = el.dataset.pick;
+    state.open = nextOpen(t); state.q = ''; state.showOut = false;
+    refilter();
+  });
+  const o = document.querySelector('#stList [data-out]');
+  if (o) o.onclick = () => { state.showOut = !state.showOut; $('#stList').innerHTML = stepItems(state.open); bindItems(); };
+}
+// 고르고 나면 다음 빈 칸을 연다(끝까지 가면 앞쪽 빈 칸)
+function nextOpen(t){
+  const i = STEP_TYPES.indexOf(t);
+  return STEP_TYPES.slice(i + 1).concat(STEP_TYPES.slice(0, i)).find(u => !state.picks[u]) || null;
+}
+
+/* ---------- 조합 목록 ---------- */
+function renderCombos(){
+  const wrap = $('#combosWrap'), box = $('#combos'), more = $('#moreBtn');
+  const has = !!(state.X && state.combos.length);
+  wrap.classList.toggle('hide', !has);
+  if (!has){ box.innerHTML = ''; return; }
+  const sig = SB.buildSig(state.build), first = state.combos[0].build;
+  box.innerHTML = state.combos.map((c, i) => {
+    const b = c.build;
+    // 1번은 부품 전부, 2번부터는 1번과 다른 칸만(정렬 값이 같으면 파워·SSD 하나만 다른 조합이 이어져서)
+    const diff = STEP_TYPES.filter(t => b[t] !== first[t]);
+    const parts = i === 0 ? ['mb', 'ram', 'case', 'cooler', 'psu', 'ssd'].map(t => partName(t, b[t])).join(' · ')
+      : '1번과 다름 — ' + diff.map(t => `${LABEL[t]} ${partName(t, b[t])}`).join(' · ');
+    return `<div class="rec${SB.buildSig(b) === sig ? ' on' : ''}" data-combo="${i}">
+      <div class="body"><div class="ttl"><span class="tag">${i + 1}</span><b>${esc(SB.makeTitle(b, state.opts))}</b></div>
+        <div class="parts${i ? ' diff' : ''}">${esc(parts)}</div>
+        <div class="parts">부품 판매 합 ${c.sales} · 제한 ${esc(c.limit ? LABEL[c.limit.type] : '-')}</div></div>
+      <div class="units"><b>${c.units}</b>대<small>만들 수 있음</small></div></div>`;
+  }).join('');
+  box.querySelectorAll('[data-combo]').forEach(el => el.onclick = () => { selectBuild(state.combos[+el.dataset.combo]); renderCombos(); });
+  more.classList.toggle('hide', !(state.combos.length >= state.comboN && state.space.total > state.comboN));
 }
 
 /* ---------- 다나와 카탈로그 ---------- */
@@ -930,7 +1102,7 @@ async function loadCatalogs(){
   state.catalogNote = missing.length
     ? `다나와 카탈로그 ${total.toLocaleString()}개 · 아직 없는 분류: ${missing.join(', ')} (그 부품은 이름 규칙으로만 판단)`
     : `다나와 카탈로그 ${total.toLocaleString()}개 준비됨`;
-  if (state.groups.length) attach();
+  if (state.groups.length){ attach(); reprepare(); }
   renderInfo();
 }
 function attach(){
@@ -955,9 +1127,9 @@ function readWorkbook(file){
       if (!stock) throw new Error(`'재고' 시트가 없어요 (시트: ${wb.SheetNames.join(', ')})`);
       const res = SB.loadWorkbook({ stock, usage: sheetRows(wb, '사용가능월') || [], mapping: sheetRows(wb, '품목매핑') || [] }, state.opts);
       state.groups = res.groups; state.printedAt = res.printedAt; state.fileName = file.name;
-      state.cpuKey = null; state.locked = {}; state.build = {}; state.names = {}; state.picker = null;
+      state.picks = {}; state.build = {}; state.names = {}; state.open = SB.STEPS[0].type; state.q = ''; state.showOut = false;
       attach();
-      renderInfo(); renderCpuList(); renderAll();
+      renderInfo(); reprepare();
       setStatus(`엑셀을 읽었어요: 부품 ${state.groups.length}종`);
     } catch (e) {
       $('#fileInfo').innerHTML = `<span style="color:var(--bad)">엑셀을 읽지 못했어요: ${esc(e.message)}</span>`;
@@ -976,55 +1148,13 @@ function renderInfo(){
     `다나와 짝 ${matched}종 · ${esc(state.catalogNote || '다나와 카탈로그를 불러오는 중…')}`;
 }
 
-/* ---------- CPU 목록 ---------- */
-function groupByKey(k){ return state.groups.find(g => g.key === k) || null; }
-function renderCpuList(){
-  const box = $('#cpuList');
-  if (!state.groups.length){ box.innerHTML = '<div class="empty">엑셀을 먼저 올려 주세요</div>'; return; }
-  const list = SB.search(state.groups, 'cpu', $('#cpuQ').value);
-  if (!list.length){ box.innerHTML = '<div class="empty">맞는 CPU가 없어요</div>'; return; }
-  box.innerHTML = list.map(g => {
-    const s = g.spec || {};
-    const sub = [g.codes.map(c => c.code).join(', '), s.short ? s.short : '세대 판단 불가'].join(' · ');
-    return `<div class="item${g.key===state.cpuKey?' on':''}" data-key="${esc(g.key)}">
-      <div class="nm"><b>${esc(SB.displayName('cpu', g, state.opts))}</b><small>${esc(sub)}</small></div>
-      <div class="qty">재고 <b>${g.stock}</b><br>판매 ${g.sales}</div></div>`;
-  }).join('');
-  box.querySelectorAll('.item').forEach(el => el.onclick = () => {
-    state.cpuKey = el.dataset.key; state.locked = {}; state.picker = null; state.titleEdited = false; state.prefer = null;
-    renderCpuList(); recompute();
-  });
-}
-
-/* ---------- 구성 계산 ---------- */
-function lockedParts(){
-  const out = {};
-  for (const t of SB.ORDER){
-    const k = state.locked[t]; if (!k) continue;
-    const g = k === 'none' ? SB.NONE_GPU : groupByKey(k);
-    if (g) out[t] = g;
-  }
-  return out;
-}
-function recompute(){
-  const cpu = groupByKey(state.cpuKey);
-  if (!cpu){ state.build = {}; state.failedType = null; state.recs = []; renderAll(); return; }
-  const locked = lockedParts();
-  state.recs = SB.recommend(cpu, state.groups, locked, state.opts, 10);
-  // 손댄 칸이 있으면 나머지 칸은 지금 부품을 그대로 두고(prefer), 아니면 베스트
-  const r = state.prefer ? SB.autoBuild(cpu, state.groups, locked, state.opts, { prefer: state.prefer }) : state.recs[0];
-  state.build = r.build; state.failedType = r.failedType;
-  if (!state.titleEdited) state.title = SB.makeTitle(state.build, state.opts);
-  ensureImages();
-  renderAll();
-}
-function without(build, t){ const b = { ...build }; delete b[t]; return b; }
-
 /* ---------- 부품 칸 ---------- */
+function without(build, t){ const b = { ...build }; delete b[t]; return b; }
 function renderAll(){
-  $('#partsWrap').classList.toggle('hide', !state.build.cpu);
-  if (!state.build.cpu) return;
-  renderRecs(); renderSlots(); renderResult();
+  const has = !!state.build.cpu;
+  $('#partsWrap').classList.toggle('hide', !has);
+  if (!has) return;
+  renderSlots(); renderResult();
   $('#titleInput').value = state.title;
   renderPreview();
 }
@@ -1044,8 +1174,7 @@ function renderSlots(){
   const b = state.build;
   box.innerHTML = SLOTS.map(t => {
     const g = b[t];
-    const locked = t === 'cpu' || !!state.locked[t];
-    const tag = t === 'cpu' ? '<span class="tag lock">선택</span>' : locked ? '<span class="tag lock">고정</span>' : g ? '<span class="tag ok">자동</span>' : '<span class="tag bad">없음</span>';
+    const tag = state.picks[t] ? '<span class="tag lock">고름</span>' : '<span class="tag ok">조합</span>';
     let meta = '', why = '';
     if (g && !g.none){
       const need = SB.needOf(t, g, state.opts);
@@ -1056,20 +1185,12 @@ function renderSlots(){
       }
     } else if (g && g.none){
       meta = '그래픽카드 없이 CPU 내장 그래픽 사용';
-    } else if (t !== 'cpu'){
-      meta = `<span class="bad">지금 조건에 맞는 재고가 없어요</span>`;
     }
     const im = g && !g.none ? imgStore.get(g.key) : null;
     const thumb = im && im.status === 'ok' ? ` has" style="background-image:url('${im.proc}')`
       : g ? ` icon" style="background-image:url('${iconURL(g.none ? 'igpu' : t, '#b9bbb2', '#fbfbf8')}')` : '';
     const name = g ? slotName(t) : '';
-    const tools = t === 'cpu' ? '' : `<div class="tools">
-        <button class="btn" data-act="pick" data-t="${t}">${state.picker===t?'닫기':'바꾸기'}</button>
-        ${locked ? `<button class="btn" data-act="auto" data-t="${t}">자동으로</button>` : ''}
-        ${t==='gpu' && !(g && g.none) && (b.cpu.spec || {}).igpu ? `<button class="btn" data-act="none" data-t="gpu">내장그래픽</button>` : ''}
-        ${im && im.from==='upload' && g.danawa ? `<button class="btn" data-act="unupload" data-t="${t}">다나와 사진으로</button>` : ''}
-      </div>`;
-    const picker = state.picker === t ? `<div class="picker"><input type="search" class="pq" data-t="${t}" placeholder="코드나 상품명으로 찾기" value="${esc(state.pickerQ)}" autocomplete="off"><div class="list" data-list="${t}">${pickerItems(t)}</div></div>` : '';
+    const tools = im && im.from === 'upload' && g.danawa ? `<div class="tools"><button class="btn" data-unupload="${t}">다나와 사진으로</button></div>` : '';
     return `<div class="slot" data-t="${t}">
       <div class="slot-head">
         <label class="pthumb${thumb}" title="사진 올리기 · 끌어다 놓기"><input type="file" accept="image/*" hidden data-t="${t}"><span>＋</span></label>
@@ -1079,7 +1200,7 @@ function renderSlots(){
         </div>
       </div>
       <div class="meta">${meta}${why ? '<br>' + why : ''}</div>
-      ${tools}${picker}
+      ${tools}
     </div>`;
   }).join('');
 
@@ -1087,19 +1208,11 @@ function renderSlots(){
     const t = e.target.dataset.t, g = state.build[t]; if (!g) return;
     state.names[t] = { key: g.key, text: e.target.value }; renderPreview();
   }));
-  box.querySelectorAll('[data-act]').forEach(btn => btn.onclick = () => {
-    const t = btn.dataset.t, act = btn.dataset.act;
-    if (act === 'pick'){ state.picker = state.picker === t ? null : t; state.pickerQ = ''; renderSlots(); const q = box.querySelector('.pq'); if (q) q.focus(); return; }
-    if (act === 'auto'){ state.prefer = keysOf(state.build, t); delete state.locked[t]; state.picker = null; recompute(); return; }
-    if (act === 'none'){ state.prefer = keysOf(state.build, 'gpu'); state.locked.gpu = 'none'; state.picker = null; recompute(); return; }
-    if (act === 'unupload'){ const g = state.build[t]; try { localStorage.removeItem(LS_IMG + g.key); } catch (e) {} imgStore.delete(g.key); ensureImages(); renderAll(); }
+  box.querySelectorAll('[data-unupload]').forEach(btn => btn.onclick = () => {
+    const g = state.build[btn.dataset.unupload];
+    try { localStorage.removeItem(LS_IMG + g.key); } catch (e) {}
+    imgStore.delete(g.key); ensureImages(); renderAll();
   });
-  const pq = box.querySelector('.pq');
-  if (pq){
-    pq.addEventListener('input', e => { state.pickerQ = e.target.value; box.querySelector(`[data-list="${state.picker}"]`).innerHTML = pickerItems(state.picker); bindPicker(); });
-    const v = pq.value; pq.focus(); pq.setSelectionRange(v.length, v.length);
-  }
-  bindPicker();
   box.querySelectorAll('input[type=file]').forEach(inp => inp.addEventListener('change', e => {
     if (e.target.files[0]) uploadImage(e.target.dataset.t, e.target.files[0]);
   }));
@@ -1108,59 +1221,23 @@ function renderSlots(){
     if (window.ImageDrop) ImageDrop.attachToInput(row, input, setStatus);
   });
 }
-function pickerItems(t){
-  const base = without(state.build, t);
-  const cands = SB.search(state.groups, t, state.pickerQ).map(g => {
-    const c = SB.compatible(t, g, base, state.opts);
-    const u = SB.countUnits({ ...base, [t]: g }, state.opts).units;
-    return { g, c, u, rank: c.ok ? 0 : c.unknown && c.reasons.every(r => r.startsWith('확인 필요')) ? 1 : 2 };
-  }).sort((a, b) => a.rank - b.rank || SB.compareRank(a.g, b.g)).slice(0, 60);
-  let html = '';
-  if (t === 'gpu' && !state.pickerQ){
-    const c = SB.compatible('gpu', SB.NONE_GPU, base, state.opts);
-    html += `<div class="item" data-pick="none"><div class="nm"><b>${NONE_NAME}</b><small class="why${c.ok?'':''}">${c.ok ? '그래픽카드 없이 구성' : esc(c.reasons.join(' · '))}</small></div><span class="tag ${c.ok?'ok':'bad'}">${c.ok?'가능':'불가'}</span></div>`;
-  }
-  if (!cands.length) return html + '<div class="empty">맞는 부품이 없어요</div>';
-  return html + cands.map(({ g, c, u, rank }) => {
-    const tag = rank === 0 ? '<span class="tag ok">호환</span>' : rank === 1 ? '<span class="tag unk">확인 필요</span>' : '<span class="tag bad">안 맞음</span>';
-    const why = c.reasons.length ? `<small class="why${rank===1?' unk':''}">${esc(c.reasons.join(' · '))}</small>` : '';
-    return `<div class="item${g === state.build[t] ? ' on' : ''}" data-pick="${esc(g.key)}">
-      <div class="nm"><b>${esc(SB.displayName(t, g, state.opts))}</b><small>${esc(g.codes.map(x => x.code).join(', '))}${g.danawa ? '' : ' · 다나와 짝 없음'}</small>${why}</div>
-      ${tag}<div class="qty">재고 <b>${g.stock}</b><br>판매 ${g.sales}<br>최대 ${u}대</div></div>`;
-  }).join('');
-}
-function bindPicker(){
-  document.querySelectorAll('[data-pick]').forEach(el => el.onclick = () => {
-    const t = state.picker; if (!t) return;
-    state.prefer = keysOf(state.build, t); state.locked[t] = el.dataset.pick; state.picker = null; state.pickerQ = '';
-    recompute();
-  });
-}
 
 /* ---------- 결과 ---------- */
 function renderResult(){
   const b = state.build, box = $('#result'), warns = [];
   const { units, limit } = SB.countUnits(b, state.opts);
-  if (state.failedType){
-    box.className = 'result fail';
-    box.innerHTML = `<div class="big">구성 불가<small>${LABEL[state.failedType]}</small></div>
-      <div class="sub">${LABEL[state.failedType]}: 지금 조건(세대·급·색·용량)에 맞는 재고가 없어요. 조건을 풀거나 [바꾸기]에서 직접 골라 보세요.</div>`;
-    const near = state.groups.filter(g => g.type === state.failedType).sort(SB.compareRank).slice(0, 4);
-    for (const g of near){
-      const c = SB.compatible(state.failedType, g, without(b, state.failedType), state.opts);
-      warns.push({ cls:'bad', text:`${SB.displayName(state.failedType, g, state.opts)} — ${c.reasons.join(' · ') || '재고 부족'}` });
-    }
-  } else {
-    box.className = 'result';
-    const lim = limit ? `${LABEL[limit.type]} ${SB.displayName(limit.type, limit.group, state.opts)} (재고 ${limit.stock}${limit.need > 1 ? `, 대당 ${limit.need}개` : ''})` : '';
-    box.innerHTML = `<div class="big">${units}대<small>까지 구성 가능</small></div><div class="sub">제한 부품: ${esc(lim)}</div>`;
-  }
+  box.className = 'result';
+  const lim = limit ? `${LABEL[limit.type]} ${SB.displayName(limit.type, limit.group, state.opts)} (재고 ${limit.stock}${limit.need > 1 ? `, 대당 ${limit.need}개` : ''})` : '';
+  box.innerHTML = `<div class="big">${units}대<small>까지 구성 가능</small></div><div class="sub">제한 부품: ${esc(lim)}</div>`;
+  let bad = 0;
   for (const t of SLOTS){
     const g = b[t]; if (!g || t === 'cpu') continue; // 내장그래픽도 확인(F 붙은 CPU는 내장그래픽 없음)
     const c = SB.compatible(t, g, without(b, t), state.opts);
+    bad += c.reasons.length;
     c.reasons.forEach(r => warns.push({ cls: r.startsWith('확인 필요') ? 'unk' : 'bad', text: `${LABEL[t]}: ${r}` }));
     c.warnings.forEach(w => warns.push({ cls:'unk', text:`${LABEL[t]}: ${w}` }));
   }
+  if (!bad) warns.unshift({ cls:'ok', text:'8칸 서로 호환 — 세대·소켓·DDR·램 최대 용량·보드/케이스 규격·그래픽카드 길이·쿨러 높이·파워 용량·보조전원 단자·파워 길이·색까지 확인했어요' });
   if (b.cpu && !(b.cpu.spec || {}).platform) warns.push({ cls:'bad', text:'CPU 세대를 판단하지 못했어요 — 호환 판정이 불완전해요' });
   for (const t of SLOTS){ const g = b[t]; if (g && !g.none && !g.danawa) warns.push({ cls:'unk', text:`${LABEL[t]}: 다나와 짝이 없어 사진·스펙을 이름으로만 판단했어요` }); }
   $('#warns').innerHTML = warns.map(w => `<li class="${w.cls}">${esc(w.text)}</li>`).join('');
@@ -1268,22 +1345,29 @@ xlsxIn.addEventListener('change', e => { if (e.target.files[0]) readWorkbook(e.t
 ['dragenter','dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
 ['dragleave','drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
 drop.addEventListener('drop', e => { const f = e.dataTransfer.files && e.dataTransfer.files[0]; if (f) readWorkbook(f); });
-$('#cpuQ').addEventListener('input', renderCpuList);
+$('#sortSeg').innerHTML = Object.entries(SB.SORTS).map(([k, s]) => `<button data-v="${k}"${k === state.sort ? ' class="on"' : ''}>${s.label}</button>`).join('');
+$('#sortSeg').querySelectorAll('button').forEach(btn => btn.onclick = () => {
+  state.sort = btn.dataset.v;
+  $('#sortSeg').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === btn));
+  if (!state.X) return;
+  state.comboN = 10; loadCombos(true); renderSteps();
+});
+$('#moreBtn').onclick = () => { state.comboN += 10; loadCombos(false); };
 $('#genSeg').querySelectorAll('button').forEach(btn => btn.onclick = () => {
-  state.opts.gen = btn.dataset.v; state.prefer = null;
+  state.opts.gen = btn.dataset.v;
   $('#genSeg').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === btn));
-  recompute();
+  reprepare();
 });
 const capVal = v => (v === 'auto' ? 'auto' : +v);
-$('#ramSel').onchange = e => { state.opts.ramGB = capVal(e.target.value); state.locked.ram && delete state.locked.ram; state.prefer = null; recompute(); };
-$('#ssdSel').onchange = e => { state.opts.ssdGB = capVal(e.target.value); state.locked.ssd && delete state.locked.ssd; state.prefer = null; recompute(); };
+$('#ramSel').onchange = e => { state.opts.ramGB = capVal(e.target.value); reprepare(); };
+$('#ssdSel').onchange = e => { state.opts.ssdGB = capVal(e.target.value); reprepare(); };
 $('#minSeg').querySelectorAll('button').forEach(btn => btn.onclick = () => {
-  state.opts.minUnits = +btn.dataset.v; state.prefer = null;
+  state.opts.minUnits = +btn.dataset.v;
   $('#minSeg').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === btn));
-  recompute();
+  reprepare();
 });
-$('#tierChk').onchange = e => { state.opts.gpuTier = e.target.checked; state.prefer = null; recompute(); };
-$('#colorChk').onchange = e => { state.opts.color = e.target.checked; state.prefer = null; recompute(); };
+$('#tierChk').onchange = e => { state.opts.gpuTier = e.target.checked; reprepare(); };
+$('#colorChk').onchange = e => { state.opts.color = e.target.checked; reprepare(); };
 $('#ciSeg').querySelectorAll('button').forEach(btn => {
   btn.classList.toggle('on', btn.dataset.v === Thumb.getCI());
   btn.onclick = () => {
@@ -1294,7 +1378,7 @@ $('#ciSeg').querySelectorAll('button').forEach(btn => {
 });
 $('#thumbSave').textContent = inFrame ? '대표이미지 에디터로 보내기' : '대표이미지 SVG 다운로드';
 $('#thumbSave').onclick = async () => {
-  if (!state.build.cpu){ setStatus('CPU를 먼저 골라 주세요.', '#thumbStatus'); return; }
+  if (!state.build.cpu){ setStatus('조합을 먼저 골라 주세요.', '#thumbStatus'); return; }
   await thumbReady();
   outputSVG(thumbName('svg'), Thumb.renderSVG(thumbOps()), '#thumbStatus');
 };
@@ -1307,7 +1391,7 @@ $('#removeWhite').addEventListener('change', e => { state.bgRemove = e.target.ch
 $('#copyBtn').onclick = copyTable;
 $('#saveBtn').textContent = inFrame ? '에디터로 보내기' : 'SVG 다운로드';
 $('#saveBtn').onclick = () => {
-  if (!state.build.cpu){ setStatus('CPU를 먼저 골라 주세요.'); return; }
+  if (!state.build.cpu){ setStatus('조합을 먼저 골라 주세요.'); return; }
   const short = ((state.build.cpu.spec || {}).short || 'build').replace(/[^0-9A-Za-z가-힣._-]+/g, '-');
   outputSVG(`stock-build-${short}.svg`, buildSVG());
 };
@@ -1317,6 +1401,7 @@ $('#saveBtn').onclick = () => {
   state.time = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
   $('#dateInput').value = state.date; $('#timeInput').value = state.time;
 })();
+renderFunnel();
 loadCatalogs();
 </script>
 </body>

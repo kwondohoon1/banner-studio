@@ -9,10 +9,10 @@
 
   /* ======================= 상수 ======================= */
   const TYPES = ['cpu', 'cooler', 'gpu', 'ram', 'mb', 'ssd', 'case', 'psu']; // 이미지 칸 순서(데스크탑부품 플러그인과 같음)
-  const ORDER = ['gpu', 'mb', 'ram', 'case', 'cooler', 'psu', 'ssd'];       // 자동 구성 순서(그래픽카드 급을 먼저 정해야 램·SSD 용량을 정한다)
+  const ORDER = ['gpu', 'mb', 'ram', 'case', 'cooler', 'psu', 'ssd'];       // CPU 말고 구성 칸
   const TYPE_LABEL = { cpu: 'CPU', cooler: '쿨러', gpu: 'VGA', ram: 'RAM', mb: 'M/B', ssd: 'SSD', case: 'CASE', psu: 'POWER' };
   const CATALOG_SLUG = { cpu: 'cpu', mb: 'motherboard', ram: 'ram', gpu: 'gpu', ssd: 'ssd', case: 'case', cooler: 'cooler', psu: 'power' };
-  const DEFAULT_OPTS = Object.freeze({ gen: 'strict', color: true, ramGB: 'auto', ssdGB: 'auto', gpuTier: true, warehouse: '100', minUnits: 5 });
+  const DEFAULT_OPTS = Object.freeze({ gen: 'strict', color: true, ramGB: 'auto', ssdGB: 'auto', gpuTier: true, warehouse: '100', minUnits: 1 });
   const NONE_GPU = Object.freeze({ key: 'gpu:none', type: 'gpu', none: true, name: '내장그래픽', codes: [], stock: Infinity, sales: 0, chip: '', danawa: null, spec: Object.freeze({}) });
 
   // CPU 플랫폼 → 맞는 보드 세대. strict = 같은 세대만, adjacent = 같은 소켓의 바로 앞뒤 세대까지
@@ -452,6 +452,10 @@
     s.flagship = !!s.chipset && /^X[68]70E$/.test(s.chipset); // X670E·X870E
     s.oc = !!s.chipset && /^Z/.test(s.chipset);
     s.color = colorFromText(name) || (/(?:^|\s)W(?:\s|$)/.test(name) ? 'white' : null);
+    s.maxMem = firstNum(ds, /메모리\s*용량\s*:\s*최대\s*(\d+)\s*GB/);
+    // 후면 영상 단자 — 내장그래픽으로 쓸 때 필요. 다나와 요약에 후면단자가 없으면 모름(null)
+    const rear = ds.match(/후면단자(.*?)(?:\/\s*USB\s*A타입|\/\s*랜\/오디오|\/\s*내부I\/O|$)/);
+    s.video = rear ? /HDMI|(?:^|[^A-Z])DP(?:[^A-Z]|$)|D-SUB|DVI|썬더볼트|THUNDERBOLT/i.test(rear[1]) : null;
     return s;
   }
 
@@ -484,6 +488,11 @@
     }
     s.psuW = firstNum(ds, /(\d{3,4})\s*W\s*이상/) || (s.model ? GPU_PSU[s.model] || null : null);
     s.length = firstNum(ds, /가로\s*\(\s*길이\s*\)\s*:\s*(\d+(?:\.\d+)?)\s*mm/) || firstNum(ds, /길이\s*:\s*(\d+(?:\.\d+)?)\s*mm/);
+    // 보조전원 — '전원 포트: 8핀 x3' / '16핀(12V2x6) x1'(+ '8핀 to 16핀 커넥터' 동봉). 지포스 16핀은 변환 젠더가 늘 들어 있다
+    const port = ds.match(/전원\s*포트\s*:\s*([^/]+)/);
+    s.pin8 = port ? firstNum(port[1], /8핀\s*x\s*(\d)/) || 0 : null;
+    s.pin16 = port ? /16핀/.test(port[1]) : null;
+    s.adapter = /8핀\s*to\s*16핀/.test(ds) || /^RTX/.test(s.model || '');
     return s;
   }
 
@@ -511,6 +520,7 @@
     s.size = items.find((x) => /타워|큐브|슬림|HTPC|테스트벤치|미니ITX/.test(x)) || null;
     const rads = items.filter((x) => /라디에이터/.test(x)).flatMap((x) => (x.match(/(\d{3})\s*mm/g) || []).map((v) => parseInt(v, 10)));
     if (rads.length) s.radMax = Math.max(...rads.filter((r) => r <= 480));
+    s.psuLen = firstNum(ds, /파워\s*장착\s*길이\s*:\s*(\d+)\s*mm/);
     return s;
   }
 
@@ -546,6 +556,12 @@
     else if (/^SFX-L/.test(f) || /SFX-L/.test(name)) s.form = 'SFX-L';
     else if (/^SFX/.test(f) || /SFX/.test(name)) s.form = 'SFX';
     else if (/^FLEX/.test(f) || /FLEX/.test(name)) s.form = 'FLEX';
+    s.depth = firstNum(ds, /(?:^|\/)\s*깊이\s*:\s*(\d+)\s*mm/);
+    // PCIe 보조전원 단자 수 — 다나와 요약에 PCIe 항목이 있을 때만 안다(없으면 null, 16핀 항목이 없으면 0개)
+    if (/PCIe\s*\d+핀/.test(ds)) {
+      s.pcie8 = firstNum(ds, /PCIe\s*8핀\s*\(6\+2\)\s*:\s*(\d+)\s*개/) || 0;
+      s.pcie16 = firstNum(ds, /PCIe\s*16핀\s*\(12\+4\)\s*:\s*[^/]*?(\d+)\s*개/) || 0;
+    } else { s.pcie8 = null; s.pcie16 = null; }
     return s;
   }
 
@@ -590,6 +606,10 @@
     return { ram, ssd };
   }
   function ramTotal(g) { const s = g.spec || {}; return s.stickGB ? s.stickGB * 2 : null; }
+  // 최대 전력 170W 넘는 CPU(i9·울트라 K, 9950X3D …)는 파워를 100W 더 본다
+  function hiPower(cpu) { const s = (cpu && cpu.spec) || {}; return (s.power || s.tdp || 0) >= 170 ? 1 : 0; }
+  // 16핀 그래픽카드를 16핀 없는 파워에 꽂을 때 동봉 변환 젠더가 먹는 8핀 수(표에 없으면 권장 파워로 어림)
+  const ADAPTER_8PIN = { RTX5090: 4, RTX4090: 4, RTX5080: 3, RTX4080: 3, RTX4080SUPER: 3, RTX5070TI: 3, RTX4070TISUPER: 2, RTX4070TI: 2, RTX5070: 2, RTX4070: 2, RTX4070SUPER: 2, RTX5060TI: 2, RTX5060: 1, RTX4060TI: 1, RTX4060: 1 };
 
   function selfCheck(type, g, opts, r, build) {
     const s = g.spec || {};
@@ -628,6 +648,10 @@
       if (B.noUltra && A.platform === 'u200') r.fail('코어 울트라 미지원 램');
     } else if (k === 'mb-ram') {
       if (A.ddr && B.ddr && A.ddr !== B.ddr) r.fail(`램 ${B.ddr} ↔ 보드 ${A.ddr}`);
+      const total = ramTotal(b);
+      if (A.maxMem && total && total > A.maxMem) r.fail(`램 ${total}GB > 보드 최대 ${A.maxMem}GB`);
+    } else if (k === 'mb-gpu') {
+      if (b.none && A.video === false) r.fail(`내장그래픽인데 보드(${A.chipset || '?'})에 영상 단자가 없음`);
     } else if (k === 'cpu-gpu') {
       if (b.none) { if (A.igpu === false) r.fail(`${A.short}는 내장그래픽 없음`); else if (A.igpu == null) r.unknown('CPU 내장그래픽'); }
       else if (opts.gpuTier && A.tier) {
@@ -660,20 +684,31 @@
         } else if (A.size && /슬림|큐브|HTPC/.test(A.size)) r.fail(`수랭 ${B.radiator}이 ${A.size}에 안 들어감`);
       }
     } else if (k === 'gpu-psu') {
-      const cpu = build.cpu && build.cpu.spec;
       if (B.watt) {
         if (a.none) { if (B.watt < 400 || B.watt > 700) r.fail(`내장그래픽 구성은 400~700W (${B.watt}W)`); }
         else if (A.psuW) {
-          const need = A.psuW + (cpu && (cpu.power || cpu.tdp || 0) >= 170 ? 100 : 0); // i9·울트라 K·9950X3D 처럼 전력 큰 CPU
+          const need = A.psuW + (build.cpu && hiPower(build.cpu) ? 100 : 0); // i9·울트라 K·9950X3D 처럼 전력 큰 CPU
           // 여유: 권장 550W 이하(보급 그래픽카드)는 +200W, 그 위는 +300W 까지
           const room = need <= 550 ? 200 : 300;
           if (B.watt < need) r.fail(`파워 ${B.watt}W < 권장 ${need}W`);
           else if (B.watt > need + room) r.fail(`파워 ${B.watt}W 과함 (권장 ${need}W, +${room}W까지)`);
         }
       }
+      // 보조전원 단자 — 둘 다 다나와 요약으로 알 때만 본다
+      if (!a.none && B.pcie8 != null) {
+        if (A.pin8 && B.pcie8 < A.pin8) r.fail(`그래픽카드 8핀 ${A.pin8}개 > 파워 8핀 ${B.pcie8}개`);
+        if (A.pin16 && !(B.pcie16 > 0)) {
+          if (!A.adapter) r.fail('16핀 그래픽카드인데 파워에 16핀이 없음');
+          else {
+            const need8 = ADAPTER_8PIN[A.model] || (A.psuW >= 1000 ? 4 : A.psuW >= 750 ? 3 : 2);
+            if (B.pcie8 < need8) r.fail(`파워에 16핀이 없고 8핀 ${B.pcie8}개 — 변환 젠더에 8핀 ${need8}개 필요`);
+          }
+        }
+      }
     } else if (k === 'case-psu') {
       const ok = A.psus || ['ATX'];
       if (B.form && !ok.includes(B.form)) r.fail(`케이스가 ${B.form} 파워 미지원`);
+      if (A.psuLen && B.depth && B.depth > A.psuLen) r.fail(`파워 깊이 ${B.depth}mm > 케이스 파워 자리 ${A.psuLen}mm`);
     }
     if (opts.color && COLOR_TYPES.includes(ta) && COLOR_TYPES.includes(tb) && A.color && B.color && A.color !== B.color) {
       r.fail(`색 안 맞음: ${TYPE_LABEL[ta]} ${COLOR_LABEL[A.color]} ↔ ${TYPE_LABEL[tb]} ${COLOR_LABEL[B.color]}`);
@@ -716,154 +751,456 @@
     return 1;
   }
 
-  // 대수 하한 — 최소 대수(옵션)와 CPU·고정 부품이 낼 수 있는 대수 중 작은 값
-  function floorOf(base, opts) {
-    let f = Math.max(1, Number(opts.minUnits) || 1);
-    for (const t of ['cpu', ...ORDER]) {
-      const g = base[t];
-      if (g && !g.none) f = Math.min(f, Math.floor((g.stock || 0) / Math.max(1, needOf(t, g, opts))));
-    }
-    return Math.max(1, f);
+  function buildSig(build) { return ['cpu', ...ORDER].map((t) => (build[t] ? build[t].key : '')).join('|'); }
+  function capOf(type, g, options) { return g.none ? Infinity : Math.floor((g.stock || 0) / Math.max(1, needOf(type, g, options))); }
+
+  /* ======================= 단계 필터 — 남은 조합 세기·정렬 =======================
+   * 조합 = CPU·보드·램·그래픽카드(내장그래픽 포함)·케이스·쿨러·파워·SSD 8칸을 다 채운 구성.
+   * 맞는 조합 = 8칸 모두 compatible(칸, 부품, 나머지 7칸).ok — 화면 '구성 결과'와 같은 판정.
+   * 늘어놓으면 수억 개라서 규칙의 모양을 써서 정확히 센다.
+   *  · 색: 색 있는 칸끼리는 전부 같은 색 → '화이트·무색만' + '블랙·무색만' − '무색만'
+   *  · CPU·그래픽카드를 정하면 남은 규칙은 램─보드─케이스─{쿨러, 파워} 와 SSD 로 갈라져(나무 모양) 곱셈으로 센다
+   * tests 가 작은 재고로 8칸을 전부 늘어놓은 답(compatible 기준)과 조합 수·부품별 조합 수를 맞춰 본다. */
+  const STEPS = [
+    { no: '1', type: 'cpu' }, { no: '2', type: 'mb' }, { no: '2-2', type: 'case' }, { no: '3', type: 'ram' },
+    { no: '3', type: 'ssd' }, { no: '4', type: 'gpu' }, { no: '4-2', type: 'cooler' }, { no: '5', type: 'psu' },
+  ];
+  // 조합 값 — sales: 부품 판매량 합, units: 만들 수 있는 대수(가장 모자란 부품).
+  // 가격을 넣을 때는 여기 price(합)를 더하고 SORTS 에 '저렴한순'을 붙이면 된다.
+  const METRICS = {
+    sales: { sum: true, of: (t, g) => (g.none ? 0 : g.sales || 0) },
+    units: { sum: false, of: (t, g, opts) => capOf(t, g, opts) },
+  };
+  const SORTS = {
+    salesDesc: { label: '판매량 많은순', keys: [['sales', -1], ['units', -1]] },
+    salesAsc: { label: '판매량 적은순', keys: [['sales', 1], ['units', -1]] },
+    stockDesc: { label: '재고 많은순', keys: [['units', -1], ['sales', 1]] },
+    stockAsc: { label: '재고 적은순', keys: [['units', 1], ['sales', 1]] },
+  };
+  const sortKeys = (key) => (SORTS[key] || SORTS.salesAsc).keys;
+  const cmpVal = (x, y) => (x === y ? 0 : x < y ? -1 : 1);
+
+  // 칸 목록 정렬(부품 하나 기준): 판매량 = 그 부품 판매량, 재고 = 그 부품으로 만들 수 있는 대수
+  function sortParts(type, list, sortKey, options) {
+    const opts = { ...DEFAULT_OPTS, ...(options || {}) }, keys = sortKeys(sortKey);
+    return list.slice().sort((a, b) => {
+      for (const [m, d] of keys) { const c = cmpVal(METRICS[m].of(type, a, opts), METRICS[m].of(type, b, opts)); if (c) return d * c; }
+      return String(a.name).localeCompare(String(b.name));
+    });
   }
 
-  /* 후보 순서: ① 지금 구성에 있던 부품(손댄 칸 말고는 그대로 두려고) ② 최소 대수를 채우는 것
-   * ③ 판매 0 ④ 다른 추천에서 덜 쓴 것(추천을 서로 다르게) ⑤ 다나와 짝(사진) 있는 것 ⑥ 재고 많은 순
-   * extra.vary 에 든 칸은 ③·④를 바꿔 '안 쓴 것'을 먼저 — '다른 조합' 추천에서 램·케이스·쿨러를 바꾸려고 */
-  function candidateSorter(t, opts, floor, extra) {
-    const prefer = extra.prefer, used = extra.used, vary = extra.vary && extra.vary.has(t);
-    const k = (g) => {
-      const dead = (g.sales || 0) > 0 ? 1 : 0, u = used ? Math.min(1, used.get(g.key) || 0) : 0;
-      return [
-        prefer && prefer.has(g.key) ? 0 : 1,
-        Math.floor((g.stock || 0) / Math.max(1, needOf(t, g, opts))) >= floor ? 0 : 1,
-        vary ? u : dead,
-        vary ? dead : used ? used.get(g.key) || 0 : 0,
-        g.danawa ? 0 : 1, // 사진·스펙이 있는 쪽
-      ];
-    };
-    return (a, b) => {
-      const ka = k(a), kb = k(b);
-      for (let i = 0; i < ka.length; i++) if (ka[i] !== kb[i]) return ka[i] - kb[i];
-      return compareRank(a, b);
-    };
+  /* --- 비트 묶음(칸마다 부품 100개 안팎) --- */
+  const words = (n) => Math.max(1, (n + 31) >>> 5);
+  const bsEmpty = (n) => new Uint32Array(words(n));
+  const setBit = (b, i) => { b[i >>> 5] |= 1 << (i & 31); };
+  const has = (b, i) => (b[i >>> 5] >>> (i & 31)) & 1;
+  function bsFull(n) { const b = bsEmpty(n); for (let i = 0; i < n; i++) setBit(b, i); return b; }
+  function bsAnd(a, b) { const o = new Uint32Array(a.length); for (let i = 0; i < a.length; i++) o[i] = a[i] & b[i]; return o; }
+  function bsAny(a) { for (let i = 0; i < a.length; i++) if (a[i]) return true; return false; }
+  function pop(x) { x -= (x >>> 1) & 0x55555555; x = (x & 0x33333333) + ((x >>> 2) & 0x33333333); return Math.imul((x + (x >>> 4)) & 0x0f0f0f0f, 0x01010101) >>> 24; }
+  function bsCount(a) { let s = 0; for (let i = 0; i < a.length; i++) s += pop(a[i]); return s; }
+  function cnt2(a, b) { let s = 0; for (let i = 0; i < a.length; i++) s += pop(a[i] & b[i]); return s; }
+  function cnt3(a, b, c) { let s = 0; for (let i = 0; i < a.length; i++) s += pop(a[i] & b[i] & c[i]); return s; }
+  function bits(a) {
+    const out = [];
+    for (let w = 0; w < a.length; w++) { let x = a[w]; while (x) { const t = x & -x; out.push((w << 5) + 31 - Math.clz32(t)); x ^= t; } }
+    return out;
   }
 
-  // extra: { prefer: Set(묶음 key) — 그대로 두고 싶은 부품, used: Map(key→횟수) — 다른 추천에 쓰인 횟수,
-  //          vary: Set(칸) — 판매 0 보다 '안 쓴 부품'을 먼저 고를 칸 }
-  function autoBuild(cpuGroup, groups, locked, options, extra) {
+  // 두 부품 사이 판정(색 빼고) — 완성된 조합 안에서 보는 것과 같게: 보드는 늘 있고, CPU 전력은 h(0/1)로 준다
+  const ANY_MB = Object.freeze({ key: 'mb:*', type: 'mb', spec: Object.freeze({}) });
+  const CPU_POWER = [{ spec: { power: 0, tdp: 0 } }, { spec: { power: 999 } }];
+  function pairOk(ta, a, tb, b, o, h) {
+    let ok = true;
+    const r = { fail: () => { ok = false; }, unknown: () => { ok = false; }, warn: () => {} };
+    if (tb === 'gpu' && (ta === 'ram' || ta === 'ssd')) selfCheck(ta, a, o, r, { gpu: b }); // 용량은 그래픽카드 급에 따라
+    if (ta === 'gpu' && (tb === 'ram' || tb === 'ssd')) selfCheck(tb, b, o, r, { gpu: a });
+    pairCheck(ta, a, tb, b, { mb: ANY_MB, cpu: CPU_POWER[h || 0] }, o, r);
+    return ok;
+  }
+  // 규칙이 걸린 칸 쌍(이 밖의 쌍은 색만 본다). 그래픽카드─파워는 CPU 전력까지 셋이 걸려 따로 둔다
+  const NET = [['cpu', 'mb'], ['cpu', 'ram'], ['cpu', 'gpu'], ['cpu', 'cooler'], ['mb', 'ram'], ['mb', 'gpu'], ['mb', 'case'],
+    ['ram', 'gpu'], ['gpu', 'case'], ['gpu', 'ssd'], ['case', 'cooler'], ['case', 'psu']];
+
+  // 재고·조건으로 칸마다 쓸 수 있는 부품과 부품 사이 판정표를 한 번 만든다(엑셀·조건이 바뀔 때만)
+  function prepare(groups, options) {
     const opts = { ...DEFAULT_OPTS, ...(options || {}) };
-    extra = extra || {};
-    const base = { cpu: cpuGroup };
-    for (const t of ORDER) if (locked && locked[t]) base[t] = locked[t];
-    const free = ORDER.filter((t) => !base[t]);
-    const floor = floorOf(base, opts);
-    const cand = {};
-    for (const t of free) {
-      cand[t] = groups.filter((g) => g.type === t && g.stock >= needOf(t, g, opts) && compatible(t, g, base, opts).ok)
-        .sort(candidateSorter(t, opts, floor, extra)).slice(0, 60);
+    const o = { ...opts, color: false };
+    const min = Math.max(1, Number(opts.minUnits) || 1);
+    const dom = {}, at = {}, out = {};
+    for (const t of PAIR_ORDER) {
+      dom[t] = []; at[t] = new Map(); out[t] = new Map();
+      for (const g of (t === 'gpu' ? [NONE_GPU] : []).concat(groups.filter((x) => x.type === t))) {
+        const reasons = compatible(t, g, {}, o).reasons.slice(); // 칸 자체(용량 고정이면 그 값만)
+        if (!g.none && capOf(t, g, opts) < min) reasons.unshift(`재고 ${g.stock}개 — 최소 ${min}대에 모자람`);
+        if (reasons.length) { out[t].set(g.key, reasons); continue; }
+        at[t].set(g.key, dom[t].length);
+        dom[t].push(g);
+      }
     }
-    let budget = 40000, deepest = 0, partial = { ...base };
-    function dfs(i, cur) {
-      if (i > deepest) { deepest = i; partial = cur; }
-      if (i === free.length) return cur;
-      const t = free[i];
-      let list = cand[t];
-      if (t === 'ram' || t === 'ssd') {
-        const want = capPlan(cur, opts)[t];
-        if (want && want.length > 1) {
-          const capOf = t === 'ram' ? ramTotal : (g) => (g.spec || {}).capGB;
-          const pos = (g) => { const k = want.indexOf(capOf(g)); return k < 0 ? 99 : k; };
-          const pref = (g) => (extra.prefer && extra.prefer.has(g.key) ? 0 : 1);
-          const short = (g) => (Math.floor((g.stock || 0) / Math.max(1, needOf(t, g, opts))) >= floor ? 0 : 1);
-          const fresh = (g) => (extra.vary && extra.vary.has(t) && extra.used ? Math.min(1, extra.used.get(g.key) || 0) : 0);
-          list = list.slice().sort((a, b) => pref(a) - pref(b) || short(a) - short(b) || fresh(a) - fresh(b) || pos(a) - pos(b));
+    const COL = { white: 1, black: 2 };
+    const col = {}, tmask = {};
+    for (const t of PAIR_ORDER) {
+      col[t] = dom[t].map((g) => (opts.color && COLOR_TYPES.includes(t) && COL[(g.spec || {}).color]) || 0);
+      tmask[t] = [0, 1, 2].map((th) => { const b = bsEmpty(dom[t].length); col[t].forEach((c, i) => { if (c === 0 || c === th) setBit(b, i); }); return b; });
+    }
+    const rel = {};
+    for (const [ta, tb] of NET) {
+      const fw = dom[ta].map(() => bsEmpty(dom[tb].length)), bw = dom[tb].map(() => bsEmpty(dom[ta].length));
+      dom[ta].forEach((a, i) => dom[tb].forEach((b, j) => { if (pairOk(ta, a, tb, b, o, 0)) { setBit(fw[i], j); setBit(bw[j], i); } }));
+      rel[`${ta}>${tb}`] = fw; rel[`${tb}>${ta}`] = bw;
+    }
+    const gpuPsu = [0, 1].map((h) => dom.gpu.map((a) => { const b = bsEmpty(dom.psu.length); dom.psu.forEach((p, j) => { if (pairOk('gpu', a, 'psu', p, o, h)) setBit(b, j); }); return b; }));
+    // 그래픽카드 묶음: 램·보드 제약이 같은 것끼리(세기에서 보드·램 경우의 수를 한 번만 셈), 파워 제약이 같은 것끼리
+    const groupBy = (rows) => { const idx = new Map(), list = []; const id = rows.map((r) => { const k = r.map((b) => b.join(',')).join('|'); if (!idx.has(k)) { idx.set(k, list.length); list.push(r); } return idx.get(k); }); return { id, list }; };
+    const gg = groupBy(dom.gpu.map((g, i) => [rel['gpu>ram'][i], rel['gpu>mb'][i]]));
+    const pg = [0, 1].map((h) => groupBy(gpuPsu[h].map((b) => [b])));
+    return {
+      opts, dom, at, out, col, tmask, rel, gpuPsu, hi: dom.cpu.map(hiPower),
+      gGroup: gg.id, gRows: gg.list.map(([ram, mb]) => ({ ram, mb })), pGroup: pg.map((x) => x.id), pRows: pg.map((x) => x.list.map(([b]) => b)),
+      themes: opts.color ? [[1, 1], [2, 1], [0, -1]] : [[-1, 1]],
+    };
+  }
+
+  function pickMasks(X, picks) {
+    const M = {};
+    for (const t of PAIR_ORDER) {
+      const n = X.dom[t].length, g = picks && picks[t];
+      if (!g) { M[t] = bsFull(n); continue; }
+      M[t] = bsEmpty(n);
+      if (X.at[t].has(g.key)) setBit(M[t], X.at[t].get(g.key));
+    }
+    return M;
+  }
+
+  // 남은 조합 수(total)와 부품마다 그 부품이 들어간 조합 수(n[칸][번호]). picks = { 칸: 묶음 } (고른 칸만)
+  function countSpace(X, picks) {
+    const n = {};
+    for (const t of PAIR_ORDER) n[t] = new Float64Array(X.dom[t].length);
+    const base = pickMasks(X, picks);
+    let total = 0;
+    for (const [th, sign] of X.themes) {
+      const M = {};
+      for (const t of PAIR_ORDER) M[t] = th < 0 ? base[t] : bsAnd(base[t], X.tmask[t][th]);
+      if (PAIR_ORDER.some((t) => !bsAny(M[t]))) continue;
+      total += sign * countTheme(X, M, sign, n);
+    }
+    return { total, n };
+  }
+
+  function countTheme(X, M, sign, n) {
+    const R = X.rel, nCase = X.dom.case.length, nMb = X.dom.mb.length;
+    const caseIdx = bits(M.case), L = new Float64Array(nCase);
+    let total = 0;
+    for (const c of bits(M.cpu)) {
+      const h = X.hi[c];
+      const cmb = bsAnd(M.mb, R['cpu>mb'][c]), cram = bsAnd(M.ram, R['cpu>ram'][c]);
+      const ccool = bsAnd(M.cooler, R['cpu>cooler'][c]), cg = bsAnd(M.gpu, R['cpu>gpu'][c]);
+      if (!bsAny(cmb) || !bsAny(cram) || !bsAny(ccool) || !bsAny(cg)) continue;
+      let anyL = false;
+      for (const k of caseIdx) { L[k] = cnt2(ccool, R['case>cooler'][k]); if (L[k]) anyL = true; }
+      if (!anyL) continue;
+      // 그래픽카드 묶음마다: 보드 m 에 꽂을 램 수 Rm[m], 케이스 k 에 들어가는 (보드, 램) 수 Q[k]
+      const groups = new Map();
+      const group = (id) => {
+        let G = groups.get(id);
+        if (G) return G;
+        const row = X.gRows[id], mbs = bits(bsAnd(cmb, row.mb)), Rm = new Float64Array(nMb), Q = new Float64Array(nCase);
+        let any = false;
+        for (const m of mbs) {
+          Rm[m] = cnt3(cram, R['mb>ram'][m], row.ram);
+          if (!Rm[m]) continue;
+          for (const k of bits(bsAnd(M.case, R['mb>case'][m]))) { Q[k] += Rm[m]; any = true; }
+        }
+        G = { mbs, Rm, Q, any, ram: row.ram, wQ: new Float64Array(nCase), used: false };
+        groups.set(id, G);
+        return G;
+      };
+      const wL = new Float64Array(nCase), wP = new Map();
+      let cTotal = 0;
+      for (const g of bits(cg)) {
+        const ss = bsAnd(M.ssd, R['gpu>ssd'][g]), sg = bsCount(ss);
+        if (!sg) continue;
+        const G = group(X.gGroup[g]);
+        if (!G.any) continue;
+        const pg = bsAnd(M.psu, X.gpuPsu[h][g]);
+        if (!bsAny(pg)) continue;
+        const gk = R['gpu>case'][g], pid = X.pGroup[h][g];
+        let wp = wP.get(pid), Ncg = 0;
+        for (const k of caseIdx) {
+          if (!L[k] || !G.Q[k] || !has(gk, k)) continue;
+          const p = cnt2(pg, R['case>psu'][k]);
+          if (!p) continue;
+          const v = L[k] * p * G.Q[k];
+          Ncg += v;
+          n.case[k] += sign * sg * v;
+          wL[k] += sg * p * G.Q[k];
+          if (!wp) { wp = new Float64Array(nCase); wP.set(pid, wp); }
+          wp[k] += sg * L[k] * G.Q[k];
+          G.wQ[k] += sg * L[k] * p;
+        }
+        if (!Ncg) continue;
+        G.used = true;
+        cTotal += sg * Ncg;
+        n.gpu[g] += sign * sg * Ncg;
+        for (const s of bits(ss)) n.ssd[s] += sign * Ncg;
+      }
+      if (!cTotal) continue;
+      total += cTotal;
+      n.cpu[c] += sign * cTotal;
+      for (const k of caseIdx) if (wL[k]) for (const l of bits(bsAnd(ccool, R['case>cooler'][k]))) n.cooler[l] += sign * wL[k];
+      for (const [pid, wp] of wP) {
+        const row = bsAnd(M.psu, X.pRows[h][pid]);
+        for (const k of caseIdx) if (wp[k]) for (const p of bits(bsAnd(row, R['case>psu'][k]))) n.psu[p] += sign * wp[k];
+      }
+      for (const G of groups.values()) {
+        if (!G.used) continue;
+        for (const m of G.mbs) {
+          if (!G.Rm[m]) continue;
+          let x = 0;
+          for (const k of bits(bsAnd(M.case, R['mb>case'][m]))) x += G.wQ[k];
+          if (!x) continue;
+          n.mb[m] += sign * x * G.Rm[m];
+          for (const r of bits(bsAnd(bsAnd(cram, R['mb>ram'][m]), G.ram))) n.ram[r] += sign * x;
         }
       }
-      for (const g of list) {
-        if (--budget < 0) return null;
-        if (!compatible(t, g, cur, opts).ok) continue;
-        const res = dfs(i + 1, { ...cur, [t]: g });
-        if (res) return res;
-      }
-      return null;
     }
-    const done = dfs(0, base);
-    if (done) return { build: done, failedType: null };
-    return { build: partial, failedType: free[deepest] || null };
+    return total;
   }
 
-  // 그래픽카드 '모델' — 같은 칩이라도 메모리가 다르면 다른 상품(5060 Ti 8GB ≠ 16GB)
-  function gpuModelKey(g) {
-    if (!g || g.none) return 'none';
-    const s = g.spec || {};
-    return s.model ? `${s.model}-${s.vram || ''}` : g.key;
+  /* --- 정렬 순서대로 조합 뽑기 ---
+   * 조합 키 = SORTS 의 키를 8칸에 걸쳐 합친 값(판매량은 합, 대수는 가장 모자란 부품). 작을수록 앞.
+   *  · 조합이 적으면(ENUM_MAX 이하) 전부 늘어놓고 정렬
+   *  · 판매량 순: 칸을 하나씩 정하며 '정한 데까지로 만들 수 있는 가장 앞선 조합의 키'를 정확히 계산(bestKey)해
+   *    그 키가 작은 쪽부터 파고든다(최선 우선) → 완성된 조합이 정확히 정렬 순서대로 나온다
+   *  · 재고 순: 대수가 같은 층마다(대수 = u ⇔ 모든 부품 ≥ u 이고 어느 하나가 = u) 판매량 순으로 위와 같이 뽑는다 */
+  const SEARCH = ['cpu', 'gpu', 'mb', 'ram', 'case', 'cooler', 'psu', 'ssd'];
+  const SI = Object.fromEntries(SEARCH.map((t, i) => [t, i]));
+  const FWD = {
+    cpu: [['mb', 'cpu>mb'], ['ram', 'cpu>ram'], ['gpu', 'cpu>gpu'], ['cooler', 'cpu>cooler']],
+    gpu: [['mb', 'gpu>mb'], ['ram', 'gpu>ram'], ['case', 'gpu>case'], ['ssd', 'gpu>ssd']],
+    mb: [['ram', 'mb>ram'], ['case', 'mb>case']],
+    case: [['cooler', 'case>cooler'], ['psu', 'case>psu']],
+    ram: [], cooler: [], psu: [], ssd: [],
+  };
+  const ENUM_MAX = 20000;
+  function heapPush(h, x, less) { h.push(x); let i = h.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (!less(h[i], h[p])) break; [h[i], h[p]] = [h[p], h[i]]; i = p; } }
+  function heapPop(h, less) {
+    const top = h[0], last = h.pop();
+    if (h.length) {
+      h[0] = last;
+      let i = 0;
+      for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < h.length && less(h[l], h[m])) m = l; if (r < h.length && less(h[r], h[m])) m = r; if (m === i) break; [h[i], h[m]] = [h[m], h[i]]; i = m; }
+    }
+    return top;
   }
-  function buildSig(build) { return ORDER.map((t) => (build[t] ? build[t].key : '')).join('|'); }
+  const keyLess = (a, b) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] < b[i]; return false; };
 
-  /* 추천 구성 여러 개(기본 10개) — ① 베스트 ② 다른 조합 2개: 같은 그래픽카드에 램·케이스·쿨러를 안 쓴 것으로
-   * ③ 그래픽카드 모델마다 하나(급 범위 안, 최소 대수를 채우는 모델만) ④ 내장그래픽(보급·중급 CPU).
-   * 앞 추천에 쓴 부품은 뒤로 미뤄 서로 다르게 한다. 각 추천은 따로 최대 대수를 센다(구성마다 따로 최대). */
-  const VARY = new Set(['ram', 'case', 'cooler']);
-  function recommend(cpuGroup, groups, locked, options, max) {
-    const opts = { ...DEFAULT_OPTS, ...(options || {}) };
-    locked = locked || {};
-    max = max || 10;
-    const out = [], seen = new Set(), used = new Map();
-    const add = (res, kind) => {
-      if (res.failedType) return false;
-      const sig = buildSig(res.build);
-      if (seen.has(sig) || out.length >= max) return false;
-      seen.add(sig);
-      for (const t of ORDER) { const g = res.build[t]; if (g && !locked[t] && !g.none) used.set(g.key, (used.get(g.key) || 0) + 1); }
-      const u = countUnits(res.build, opts);
-      const dead = ORDER.filter((t) => res.build[t] && !res.build[t].none && !(res.build[t].sales > 0)).length;
-      out.push({ ...res, ...u, kind, dead, title: makeTitle(res.build, opts) });
-      return true;
+  // 칸마다 키 성분 값(방향 곱한 값)을 한 번만 계산해 둔다
+  function keyVals(X, keys) {
+    const id = keys.map((k) => k.join(':')).join(',');
+    X.kv = X.kv || {};
+    if (!X.kv[id]) X.kv[id] = keys.map(([m, d]) => Object.fromEntries(PAIR_ORDER.map((t) => [t, Float64Array.from(X.dom[t], (g) => d * METRICS[m].of(t, g, X.opts))])));
+    return X.kv[id];
+  }
+  const keyOps = (keys) => keys.map(([m, d]) => (METRICS[m].sum ? 0 : d < 0 ? 1 : 2)); // 0 합 · 1 큰 쪽 · 2 작은 쪽
+  const comb = (op, a, b) => (op === 0 ? a + b : op === 1 ? (a > b ? a : b) : a < b ? a : b);
+  function fullKey(X, keys, a) { // a: SEARCH 순서 부품 번호
+    const V = keyVals(X, keys), ops = keyOps(keys);
+    return V.map((v, j) => SEARCH.reduce((acc, t, i) => (i === 0 ? v[t][a[0]] : comb(ops[j], acc, v[t][a[i]])), 0));
+  }
+
+  // 마스크 M(칸 → 비트) 안의 맞는 조합 중 가장 앞선 키(없으면 null).
+  // 첫 키가 판매량(합)이거나 키가 하나일 때 정확하다 — 부분마다 가장 앞선 것을 골라 합쳐도 앞뒤가 안 바뀌므로.
+  function bestKey(X, M, keys) {
+    const V = keyVals(X, keys), K = V.length, ops = keyOps(keys);
+    const A = V[0], B = K > 1 ? V[1] : null;
+    const c1 = (a, b) => comb(ops[0], a, b), c2 = K > 1 ? (a, b) => comb(ops[1], a, b) : () => 0;
+    const b2 = (t, i) => (B ? B[t][i] : 0);
+    const R = X.rel, nCase = X.dom.case.length;
+    let o1 = 0, o2 = 0;
+    const pickBest = (t, bs) => {
+      let f = false;
+      for (const i of bits(bs)) { const x1 = A[t][i], x2 = b2(t, i); if (!f || x1 < o1 || (x1 === o1 && x2 < o2)) { o1 = x1; o2 = x2; f = true; } }
+      return f;
     };
-    const best = autoBuild(cpuGroup, groups, locked, opts);
-    if (best.failedType) {
-      const u = countUnits(best.build, opts);
-      return [{ ...best, ...u, kind: 'best', dead: 0, title: makeTitle(best.build, opts) }];
+    let found = false, best1 = 0, best2 = 0;
+    for (const th of X.opts.color ? [1, 2] : [-1]) { // 색: 화이트·무색 / 블랙·무색 중 더 앞선 쪽
+      const MM = {};
+      let empty = false;
+      for (const t of PAIR_ORDER) { MM[t] = th < 0 ? M[t] : bsAnd(M[t], X.tmask[t][th]); if (!bsAny(MM[t])) empty = true; }
+      if (empty) continue;
+      const caseIdx = bits(MM.case);
+      const cb1 = new Float64Array(nCase), cb2 = new Float64Array(nCase), cok = new Uint8Array(nCase);
+      for (const c of bits(MM.cpu)) {
+        const h = X.hi[c];
+        const cmb = bsAnd(MM.mb, R['cpu>mb'][c]), cram = bsAnd(MM.ram, R['cpu>ram'][c]);
+        const ccool = bsAnd(MM.cooler, R['cpu>cooler'][c]), cg = bsAnd(MM.gpu, R['cpu>gpu'][c]);
+        if (!bsAny(cmb) || !bsAny(cram) || !bsAny(ccool) || !bsAny(cg)) continue;
+        let anyC = false;
+        for (const k of caseIdx) { cok[k] = pickBest('cooler', bsAnd(ccool, R['case>cooler'][k])) ? 1 : 0; if (cok[k]) { cb1[k] = o1; cb2[k] = o2; anyC = true; } }
+        if (!anyC) continue;
+        const gCache = new Map(), pCache = new Map();
+        const mbCase = (id) => { // 케이스 k 에 들어갈 (보드 + 그 보드에 꽂을 램) 중 가장 앞선 값
+          if (gCache.has(id)) return gCache.get(id);
+          const row = X.gRows[id], v1 = new Float64Array(nCase), v2 = new Float64Array(nCase), ok = new Uint8Array(nCase);
+          for (const m of bits(bsAnd(cmb, row.mb))) {
+            if (!pickBest('ram', bsAnd(bsAnd(cram, R['mb>ram'][m]), row.ram))) continue;
+            const m1 = c1(A.mb[m], o1), m2 = c2(b2('mb', m), o2);
+            for (const k of bits(bsAnd(MM.case, R['mb>case'][m]))) if (!ok[k] || m1 < v1[k] || (m1 === v1[k] && m2 < v2[k])) { v1[k] = m1; v2[k] = m2; ok[k] = 1; }
+          }
+          const r = { v1, v2, ok };
+          gCache.set(id, r);
+          return r;
+        };
+        const psuCase = (pid) => { // 케이스 k 에 들어갈 파워 중 가장 앞선 값
+          if (pCache.has(pid)) return pCache.get(pid);
+          const row = bsAnd(MM.psu, X.pRows[h][pid]), v1 = new Float64Array(nCase), v2 = new Float64Array(nCase), ok = new Uint8Array(nCase);
+          for (const k of caseIdx) if (pickBest('psu', bsAnd(row, R['case>psu'][k]))) { v1[k] = o1; v2[k] = o2; ok[k] = 1; }
+          const r = { v1, v2, ok };
+          pCache.set(pid, r);
+          return r;
+        };
+        for (const g of bits(cg)) {
+          if (!pickBest('ssd', bsAnd(MM.ssd, R['gpu>ssd'][g]))) continue;
+          const s1 = o1, s2 = o2;
+          const G = mbCase(X.gGroup[g]), P = psuCase(X.pGroup[h][g]), gk = R['gpu>case'][g];
+          let f = false, k1 = 0, k2 = 0;
+          for (const k of caseIdx) {
+            if (!cok[k] || !G.ok[k] || !P.ok[k] || !has(gk, k)) continue;
+            const x1 = c1(c1(c1(A.case[k], cb1[k]), G.v1[k]), P.v1[k]);
+            const x2 = c2(c2(c2(b2('case', k), cb2[k]), G.v2[k]), P.v2[k]);
+            if (!f || x1 < k1 || (x1 === k1 && x2 < k2)) { k1 = x1; k2 = x2; f = true; }
+          }
+          if (!f) continue;
+          const t1 = c1(c1(c1(A.cpu[c], A.gpu[g]), s1), k1), t2 = c2(c2(c2(b2('cpu', c), b2('gpu', g)), s2), k2);
+          if (!found || t1 < best1 || (t1 === best1 && t2 < best2)) { best1 = t1; best2 = t2; found = true; }
+        }
+      }
     }
-    add(best, 'best');
-    const gpuLock = locked.gpu || best.build.gpu;
-    const mixes = (n) => {
-      for (let i = 0; i < n && out.length < max; i++) {
-        const r = autoBuild(cpuGroup, groups, { ...locked, gpu: gpuLock }, opts, { used, vary: VARY });
-        if (!add(r, 'mix')) break;
+    return found ? (K > 1 ? [best1, best2] : [best1]) : null;
+  }
+
+  // 칸 i(=t)에 부품 v 를 넣었을 때 뒤 칸 마스크를 좁힌다(맞는 쌍만 남김·색 정하기). 막히면 null
+  function narrow(X, m, a, th, i, v) {
+    const t = SEARCH[i];
+    m = m.slice();
+    m[i] = bsEmpty(X.dom[t].length); setBit(m[i], v);
+    for (const [u, rk] of FWD[t]) { const ui = SI[u]; m[ui] = bsAnd(m[ui], X.rel[rk][v]); if (!bsAny(m[ui])) return null; }
+    if (t === 'gpu') { m[SI.psu] = bsAnd(m[SI.psu], X.gpuPsu[X.hi[a[0]]][v]); if (!bsAny(m[SI.psu])) return null; }
+    const c = X.col[t][v];
+    if (c && !th) {
+      th = c;
+      for (let j = i + 1; j < SEARCH.length; j++) {
+        const u = SEARCH[j];
+        if (!COLOR_TYPES.includes(u)) continue;
+        m[j] = bsAnd(m[j], X.tmask[u][c]);
+        if (!bsAny(m[j])) return null;
+      }
+    }
+    return { m, th };
+  }
+  const maskObj = (m) => Object.fromEntries(SEARCH.map((t, i) => [t, m[i]]));
+
+  // 최선 우선: 키 = 그 갈래로 만들 수 있는 가장 앞선 조합의 키(정확) → 완성 조합이 키 순서대로 나온다
+  function topExact(X, M0, keys, k, accept, stat) {
+    const m0 = SEARCH.map((t) => M0[t]);
+    const rootKey = bestKey(X, maskObj(m0), keys);
+    if (!rootKey) return [];
+    let seq = 0;
+    const less = (a, b) => { for (let i = 0; i < a.key.length; i++) if (a.key[i] !== b.key[i]) return a.key[i] < b.key[i]; return a.d !== b.d ? a.d > b.d : a.seq < b.seq; };
+    const heap = [{ d: 0, a: [], th: 0, m: m0, key: rootKey, seq: seq++ }], found = [];
+    while (heap.length && found.length < k) {
+      const node = heapPop(heap, less);
+      if (node.d === SEARCH.length) { if (!accept || accept(node.a)) found.push(node); continue; }
+      if (stat && ++stat.steps > stat.max) { stat.cut = true; break; }
+      for (const v of bits(node.m[node.d])) {
+        const nx = narrow(X, node.m, node.a, node.th, node.d, v);
+        if (!nx) continue;
+        const key = bestKey(X, maskObj(nx.m), keys);
+        if (!key) continue;
+        heapPush(heap, { d: node.d + 1, a: node.a.concat(v), th: nx.th, m: nx.m, key, seq: seq++ }, less);
+      }
+    }
+    return found.map((n) => ({ a: n.a, key: n.key }));
+  }
+
+  // 전부 늘어놓기(조합이 적을 때)
+  function enumerate(X, M0, keys) {
+    const out = [];
+    const rec = (m, a, th) => {
+      const i = a.length;
+      if (i === SEARCH.length) { out.push({ a: a.slice(), key: fullKey(X, keys, a) }); return; }
+      for (const v of bits(m[i])) {
+        const nx = narrow(X, m, a, th, i, v);
+        if (!nx) continue;
+        a.push(v); rec(nx.m, a, nx.th); a.pop();
       }
     };
-    if (locked.gpu) { mixes(max); return out; }
-    mixes(2);
-    const base = { cpu: cpuGroup };
-    for (const t of ORDER) if (locked[t]) base[t] = locked[t];
-    const floor = floorOf(base, opts);
-    const sorter = candidateSorter('gpu', opts, floor, {});
-    const byModel = new Map();
-    for (const g of groups.filter((x) => x.type === 'gpu' && x.stock >= 1 && compatible('gpu', x, base, opts).ok).sort(sorter)) {
-      const k = gpuModelKey(g);
-      if (!byModel.has(k)) byModel.set(k, []);
-      byModel.get(k).push(g);
-    }
-    byModel.delete(gpuModelKey(best.build.gpu));
-    // 재고가 최소 대수에 못 미치는 모델은 추천하지 않는다(바꾸기에서는 고를 수 있음)
-    for (const [k, list] of byModel) if (!list.some((g) => g.stock >= floor)) byModel.delete(k);
-    const cpuSpecs = cpuGroup.spec || {};
-    const wantIgpu = cpuSpecs.igpu && (cpuSpecs.tier || 9) <= 2 && best.build.gpu && !best.build.gpu.none;
-    const gpuCards = [];
-    for (const list of byModel.values()) {
-      if (out.length + (wantIgpu ? 1 : 0) >= max) break;
-      for (const g of list.slice(0, 3)) {
-        const r = autoBuild(cpuGroup, groups, { ...locked, gpu: g }, opts, { used });
-        if (add(r, 'gpu')) { gpuCards.push(out[out.length - 1]); break; }
+    rec(SEARCH.map((t) => M0[t]), [], 0);
+    return out.sort((x, y) => (keyLess(x.key, y.key) ? -1 : keyLess(y.key, x.key) ? 1 : 0));
+  }
+
+  // 재고 순: 대수 층마다(많은순은 위에서, 적은순은 아래에서) 판매량 순으로
+  function topByLevels(X, M0, keys, k, stat) {
+    const desc = keys[0][1] < 0, rest = keys.slice(1);
+    const cap = X.cap;
+    const only = (t, mask, pred) => { const b = bsEmpty(X.dom[t].length); for (const i of bits(mask)) if (pred(cap[t][i])) setBit(b, i); return b; };
+    const restrict = (preds) => { const M = {}; for (let i = 0; i < SEARCH.length; i++) { const t = SEARCH[i]; M[t] = only(t, M0[t], preds(i)); if (!bsAny(M[t])) return null; } return M; };
+    const best = (M, d) => { const r = M && bestKey(X, M, [['units', d]]); return r ? d * r[0] : null; };
+    let u = best(M0, desc ? -1 : 1);
+    const out = [];
+    while (u != null && Number.isFinite(u) && out.length < k) {
+      // 대수 = u: 앞 칸들은 > u, j 칸이 처음으로 = u, 뒤 칸들은 ≥ u (서로 겹치지 않게 나눔)
+      const runs = [];
+      for (let j = 0; j < SEARCH.length; j++) {
+        const M = restrict((i) => (i < j ? (c) => c > u : i === j ? (c) => c === u : (c) => c >= u));
+        if (M) runs.push(...topExact(X, M, rest, k - out.length, null, stat));
       }
+      runs.sort((x, y) => (keyLess(x.key, y.key) ? -1 : keyLess(y.key, x.key) ? 1 : 0));
+      for (const r of runs.slice(0, k - out.length)) out.push({ a: r.a, key: fullKey(X, keys, r.a) });
+      if (stat && stat.cut) break;
+      if (desc) { // 다음 층: 어느 부품이 < u 인 조합 중 가장 큰 대수
+        let nu = null;
+        for (let j = 0; j < SEARCH.length; j++) {
+          const v = best(restrict((i) => (i < j ? (c) => c >= u : i === j ? (c) => c < u : () => true)), -1);
+          if (v != null && (nu == null || v > nu)) nu = v;
+        }
+        u = nu;
+      } else u = best(restrict(() => (c) => c > u), 1); // 다음 층: 모든 부품이 > u 인 조합 중 가장 작은 대수
     }
-    if (wantIgpu) add(autoBuild(cpuGroup, groups, { ...locked, gpu: NONE_GPU }, opts, { used }), 'igpu');
-    if (out.length < max) mixes(max - out.length);
-    // 순서: 베스트 → 다른 조합(같은 그래픽카드) → 그래픽카드 급 낮은 순(내장그래픽 먼저)
-    const score = (x) => (x.build.gpu && x.build.gpu.none ? 0 : ((x.build.gpu && x.build.gpu.spec) || {}).score || 9);
-    const rank = (x) => (x.kind === 'best' ? 0 : x.kind === 'mix' ? 1 : 2);
-    return out.sort((a, b) => rank(a) - rank(b) || (rank(a) === 2 ? score(a) - score(b) || b.units - a.units : 0));
+    return out;
+  }
+
+  // 정렬 순서대로 맞는 조합 k개 → { builds: [{build, units, limit, sales}], partial }
+  // enumMax: 이 수 이하면 전부 늘어놓고 정렬(시험에서 0을 주면 늘 탐색으로)
+  function topBuilds(X, picks, sortKey, k, space, enumMax) {
+    const keys = sortKeys(sortKey);
+    space = space || countSpace(X, picks);
+    if (!(space.total > 0)) return { builds: [], partial: false };
+    if (!X.cap) X.cap = Object.fromEntries(PAIR_ORDER.map((t) => [t, Float64Array.from(X.dom[t], (g) => capOf(t, g, X.opts))]));
+    const M0 = {};
+    for (const t of PAIR_ORDER) { M0[t] = bsEmpty(X.dom[t].length); space.n[t].forEach((v, i) => { if (v > 0.5) setBit(M0[t], i); }); }
+    const stat = { steps: 0, max: 4000, cut: false };
+    const list = space.total <= (enumMax == null ? ENUM_MAX : enumMax) ? enumerate(X, M0, keys).slice(0, k)
+      : METRICS[keys[0][0]].sum ? topExact(X, M0, keys, k, null, stat) : topByLevels(X, M0, keys, k, stat);
+    const builds = list.map(({ a }) => {
+      const build = {};
+      SEARCH.forEach((t, i) => { build[t] = X.dom[t][a[i]]; });
+      const u = countUnits(build, X.opts);
+      return { build, units: u.units, limit: u.limit, sales: SEARCH.reduce((s, t) => s + METRICS.sales.of(t, build[t]), 0) };
+    });
+    return { builds, partial: stat.cut };
+  }
+
+  // 칸 목록에서 빠진 부품의 까닭 — 조건(재고·스펙) → 고른 부품과 안 맞음 → 나머지 칸을 못 채움
+  function whyOut(X, picks, type, g) {
+    if (X.out[type].has(g.key)) return X.out[type].get(g.key);
+    const others = {};
+    for (const t of PAIR_ORDER) if (t !== type && picks && picks[t]) others[t] = picks[t];
+    const c = compatible(type, g, others, X.opts);
+    if (!c.ok) return c.reasons;
+    return ['고른 부품과는 맞지만, 나머지 칸까지 맞게 채울 부품이 없어요'];
   }
 
   function countUnits(build, options) {
@@ -1126,7 +1463,8 @@
 
   return {
     TYPES, ORDER, TYPE_LABEL, CATALOG_SLUG, DEFAULT_OPTS, NONE_GPU, GEN_TABLE, GPU_RANGE,
-    parseCSV, csvObjects, loadWorkbook, attachCatalog, deriveSpecs, compatible, autoBuild, recommend, countUnits,
+    parseCSV, csvObjects, loadWorkbook, attachCatalog, deriveSpecs, compatible, countUnits,
+    STEPS, SORTS, sortParts, prepare, countSpace, topBuilds, whyOut, capOf,
     needOf, displayName, makeTitle, gpuLabel, capLabel, rankKey, compareRank, search, cleanName, buildSig, capPlan,
     thumbRows, thumbFileName, THUMB_ROWS,
     thumbNames: THUMB,
