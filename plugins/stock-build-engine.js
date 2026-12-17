@@ -9,10 +9,10 @@
 
   /* ======================= 상수 ======================= */
   const TYPES = ['cpu', 'cooler', 'gpu', 'ram', 'mb', 'ssd', 'case', 'psu']; // 이미지 칸 순서(데스크탑부품 플러그인과 같음)
-  const ORDER = ['mb', 'ram', 'gpu', 'case', 'cooler', 'psu', 'ssd'];       // 자동 구성 순서
+  const ORDER = ['gpu', 'mb', 'ram', 'case', 'cooler', 'psu', 'ssd'];       // 자동 구성 순서(그래픽카드 급을 먼저 정해야 램·SSD 용량을 정한다)
   const TYPE_LABEL = { cpu: 'CPU', cooler: '쿨러', gpu: 'VGA', ram: 'RAM', mb: 'M/B', ssd: 'SSD', case: 'CASE', psu: 'POWER' };
   const CATALOG_SLUG = { cpu: 'cpu', mb: 'motherboard', ram: 'ram', gpu: 'gpu', ssd: 'ssd', case: 'case', cooler: 'cooler', psu: 'power' };
-  const DEFAULT_OPTS = Object.freeze({ gen: 'strict', color: true, ramGB: 32, ssdGB: 1000, gpuTier: true, warehouse: '100' });
+  const DEFAULT_OPTS = Object.freeze({ gen: 'strict', color: true, ramGB: 'auto', ssdGB: 'auto', gpuTier: true, warehouse: '100', minUnits: 5 });
   const NONE_GPU = Object.freeze({ key: 'gpu:none', type: 'gpu', none: true, name: '내장그래픽', codes: [], stock: Infinity, sales: 0, chip: '', danawa: null, spec: Object.freeze({}) });
 
   // CPU 플랫폼 → 맞는 보드 세대. strict = 같은 세대만, adjacent = 같은 소켓의 바로 앞뒤 세대까지
@@ -406,13 +406,16 @@
         else s.tdp = 65;
         s.tier = { 3: 1, 5: 2, 7: 3, 9: 4 }[cls];
         if (am4) s.tier = Math.max(1, s.tier - 1);
-        if (s.x3d) s.tier = Math.max(s.tier, 3);
+        if (s.x3d) s.tier = Math.max(s.tier, cls >= 7 ? 4 : 3); // 7800X3D·9800X3D 는 게이밍 최상급
         s.short = `R${cls}-${pro ? 'PRO ' : ''}${mm[1]}${mm[2]}${suf}`;
       }
     }
     // 다나와 요약이 있으면 그걸 믿는다
     const tdp = firstNum(ds, /TDP:\s*(\d+)\s*W/);
     if (tdp) s.tdp = tdp;
+    // 순간 최대 전력 — 인텔 'PBP-MTP: 125-253W', 'TDP: 65~180W', AMD 'PPT: 162W'. 쿨러 고를 때 쓴다
+    const mtp = ds.match(/PBP-MTP:\s*\d+\s*-\s*(\d+)\s*W/) || ds.match(/TDP:\s*\d+\s*~\s*(\d+)\s*W/) || ds.match(/PPT:\s*(\d+)\s*W/);
+    s.power = mtp ? Number(mtp[1]) : s.tdp;
     const items = specItems(ds);
     if (items.includes('탑재')) s.igpu = true; else if (items.includes('미탑재')) s.igpu = false;
     const sock = ds.match(/소켓\s*(AM\d|\d{4})/);
@@ -446,6 +449,8 @@
     else if (/(?:^|[^A-Z0-9])D4(?:[^0-9]|$)|DDR4/.test(name)) s.ddr = 'DDR4';
     else if (s.gen) s.ddr = { '300a': 'DDR4', '400a': 'DDR4', '500a': 'DDR4', '600a': 'DDR5', '800a': 'DDR5', '400i': 'DDR4', '500i': 'DDR4', '800i': 'DDR5' }[s.gen] || null;
     s.entry = !!s.chipset && /^[AH]/.test(s.chipset);
+    s.flagship = !!s.chipset && /^X[68]70E$/.test(s.chipset); // X670E·X870E
+    s.oc = !!s.chipset && /^Z/.test(s.chipset);
     s.color = colorFromText(name) || (/(?:^|\s)W(?:\s|$)/.test(name) ? 'white' : null);
     return s;
   }
@@ -559,27 +564,48 @@
   }
 
   const SPEC = { cpu: cpuSpec, mb: mbSpec, ram: ramSpec, gpu: gpuSpec, case: caseSpec, cooler: coolerSpec, psu: psuSpec, ssd: ssdSpec };
-  function deriveSpecs(groups) { for (const g of groups) if (!g.none) g.spec = SPEC[g.type] ? SPEC[g.type](g) : {}; return groups; }
+  function deriveSpecs(groups) {
+    for (const g of groups) {
+      if (g.none) continue;
+      g.spec = SPEC[g.type] ? SPEC[g.type](g) : {};
+      // 사내 이름에 색이 없으면 다나와 이름의 색(예: 'DEEPCOOL LS720 ARGB (블랙)')
+      if ('color' in g.spec && !g.spec.color && g.danawa && g.danawa.name) g.spec.color = colorFromText(g.danawa.name);
+    }
+    return groups;
+  }
 
   /* ======================= 호환 판정 ======================= */
   const COLOR_TYPES = ['mb', 'ram', 'gpu', 'case', 'cooler', 'psu'];
   const COLOR_LABEL = { white: '화이트', black: '블랙' };
   const PAIR_ORDER = ['cpu', 'mb', 'ram', 'gpu', 'case', 'cooler', 'psu', 'ssd'];
 
-  function selfCheck(type, g, opts, r) {
+  /* 램·SSD 용량 — 고정이면 그 값만, '자동'이면 그래픽카드 급에 맞춘다(첫 값이 선호, 나머지는 재고 없을 때 대신).
+   * 내장·보급(5060 이하) 16GB·500GB / 중급 32GB·1TB / 상급(5070 Ti·9070 XT 이상) 32GB·2TB / 5090 64GB·2TB */
+  function capPlan(build, opts) {
+    const gpu = build && build.gpu;
+    const sc = !gpu ? null : gpu.none ? 0 : ((gpu.spec || {}).score || 2.5);
+    const fixed = (v) => (v === 'auto' || v == null ? null : [Number(v)]);
+    const ram = fixed(opts.ramGB) || (sc == null ? null : sc <= 2 ? [16, 32] : sc < 4 ? [32, 48, 16] : sc < 5 ? [32, 48, 64] : [64, 48, 32]);
+    const ssd = fixed(opts.ssdGB) || (sc == null ? null : sc <= 2 ? [500, 1000] : sc < 4 ? [1000, 2000] : [2000, 1000]);
+    return { ram, ssd };
+  }
+  function ramTotal(g) { const s = g.spec || {}; return s.stickGB ? s.stickGB * 2 : null; }
+
+  function selfCheck(type, g, opts, r, build) {
     const s = g.spec || {};
+    const plan = (type === 'ram' || type === 'ssd') ? capPlan(build, opts) : null;
     switch (type) {
       case 'cpu': if (!s.platform) r.unknown('CPU 세대'); break;
       case 'mb': if (!s.gen) r.unknown('보드 칩셋'); if (!s.ddr) r.unknown('보드 메모리 규격(DDR4/DDR5)'); break;
       case 'ram':
         if (!s.ddr || !s.stickGB) r.unknown('램 규격·용량');
-        else if (s.stickGB * 2 !== opts.ramGB) r.fail(`램 용량: ${s.perUnit === 2 ? `${s.stickGB * 2}GB 키트` : `${s.stickGB}GB×2=${s.stickGB * 2}GB`} ≠ ${opts.ramGB}GB`);
+        else if (plan.ram && !plan.ram.includes(s.stickGB * 2)) r.fail(`램 용량: ${s.perUnit === 2 ? `${s.stickGB * 2}GB 키트` : `${s.stickGB}GB×2=${s.stickGB * 2}GB`} ≠ ${plan.ram.join('/')}GB${opts.ramGB === 'auto' ? '(급에 맞춤)' : ''}`);
         break;
       case 'gpu': if (!g.none && !s.model) r.unknown('그래픽카드 모델'); break;
       case 'case': if (!s.boards) r.unknown('케이스 지원 보드 규격(다나와 스펙 없음)'); break;
       case 'cooler': if (!s.sockets) r.unknown('쿨러 지원 소켓(다나와 스펙 없음)'); break;
       case 'psu': if (!s.watt) r.unknown('파워 용량'); break;
-      case 'ssd': if (!s.capGB) r.unknown('SSD 용량'); else if (s.capGB !== opts.ssdGB) r.fail(`SSD 용량 ${capLabel(s.capGB)} ≠ ${capLabel(opts.ssdGB)}`); break;
+      case 'ssd': if (!s.capGB) r.unknown('SSD 용량'); else if (plan.ssd && !plan.ssd.includes(s.capGB)) r.fail(`SSD 용량 ${capLabel(s.capGB)} ≠ ${plan.ssd.map(capLabel).join('/')}${opts.ssdGB === 'auto' ? '(급에 맞춤)' : ''}`); break;
       default: break;
     }
   }
@@ -593,6 +619,8 @@
         const allowed = (GEN_TABLE[A.platform] || {})[opts.gen === 'adjacent' ? 'adjacent' : 'strict'] || [];
         if (!allowed.includes(B.gen)) r.fail(`세대 안 맞음: ${A.short} ↔ ${B.chipset}`);
         else if (A.tier >= 3 && B.entry) r.fail(`상급 CPU(${A.short})에 보급형 칩셋 ${B.chipset}`);
+        else if (A.tier <= 2 && B.flagship) r.fail(`보급·중급 CPU(${A.short})에 최상급 보드 ${B.chipset}`);
+        else if (A.tier <= 2 && B.oc && A.vendor === 'intel' && !/K/.test(A.short)) r.fail(`오버클럭 보드 ${B.chipset}는 K CPU용 (${A.short})`);
       }
     } else if (k === 'cpu-ram') {
       const want = PLATFORM_DDR[A.platform];
@@ -613,9 +641,14 @@
     } else if (k === 'cpu-cooler') {
       if (B.sockets && A.socket && !B.sockets.includes(A.socket)) r.fail(`쿨러가 ${A.socket} 미지원`);
       if (A.tdp) {
-        if (B.tdp) { if (B.tdp < A.tdp) r.fail(`쿨러 TDP ${B.tdp}W < CPU ${A.tdp}W`); }
+        // 최대 전력 150W 넘는 CPU(i9·울트라7 K, 7800X3D …)는 그 85%까지 식힐 쿨러
+        const need = Math.max(A.tdp, A.power >= 150 ? Math.round(A.power * 0.85) : 0);
+        if (B.tdp) { if (B.tdp < need) r.fail(need > A.tdp ? `쿨러 TDP ${B.tdp}W < CPU 최대 ${A.power}W의 85%(${need}W)` : `쿨러 TDP ${B.tdp}W < CPU ${A.tdp}W`); }
         else if (B.kind === 'air' && A.tdp > 65) r.unknown('쿨러 TDP(고발열 CPU)');
       }
+      if (B.kind === 'aio' && A.tier === 1) r.fail(`보급 CPU(${A.short})에 수랭 쿨러는 과함`);
+      else if (B.kind === 'aio' && A.tier === 2 && (B.radiator || 0) >= 360) r.fail(`중급 CPU(${A.short})에 360 수랭은 과함`);
+      if (B.kind === 'air' && A.tier >= 4 && B.tdp && B.tdp < 200) r.fail(`최상급 CPU(${A.short})에 공랭 ${B.tdp}W는 약함 (200W 이상)`);
     } else if (k === 'case-cooler') {
       if (B.kind === 'air' && B.height && A.coolerMax && B.height > A.coolerMax) r.fail(`쿨러 높이 ${B.height}mm > 케이스 ${A.coolerMax}mm`);
       if (B.kind === 'aio' && B.radiator) {
@@ -629,11 +662,13 @@
     } else if (k === 'gpu-psu') {
       const cpu = build.cpu && build.cpu.spec;
       if (B.watt) {
-        if (a.none) { if (B.watt < 400 || B.watt > 800) r.fail(`내장그래픽 구성은 400~800W (${B.watt}W)`); }
+        if (a.none) { if (B.watt < 400 || B.watt > 700) r.fail(`내장그래픽 구성은 400~700W (${B.watt}W)`); }
         else if (A.psuW) {
-          const need = A.psuW + (cpu && cpu.tier >= 4 ? 100 : 0);
+          const need = A.psuW + (cpu && (cpu.power || cpu.tdp || 0) >= 170 ? 100 : 0); // i9·울트라 K·9950X3D 처럼 전력 큰 CPU
+          // 여유: 권장 550W 이하(보급 그래픽카드)는 +200W, 그 위는 +300W 까지
+          const room = need <= 550 ? 200 : 300;
           if (B.watt < need) r.fail(`파워 ${B.watt}W < 권장 ${need}W`);
-          else if (B.watt > need + 300) r.fail(`파워 ${B.watt}W 과함 (권장 ${need}W)`);
+          else if (B.watt > need + room) r.fail(`파워 ${B.watt}W 과함 (권장 ${need}W, +${room}W까지)`);
         }
       }
     } else if (k === 'case-psu') {
@@ -655,7 +690,7 @@
       warn: (msg) => { res.warnings.push(msg); },
     };
     if (!g) return res;
-    selfCheck(type, g, opts, r);
+    selfCheck(type, g, opts, r, build);
     for (const t of PAIR_ORDER) {
       if (t === type) continue;
       const other = build[t];
@@ -681,21 +716,70 @@
     return 1;
   }
 
-  function autoBuild(cpuGroup, groups, locked, options) {
+  // 대수 하한 — 최소 대수(옵션)와 CPU·고정 부품이 낼 수 있는 대수 중 작은 값
+  function floorOf(base, opts) {
+    let f = Math.max(1, Number(opts.minUnits) || 1);
+    for (const t of ['cpu', ...ORDER]) {
+      const g = base[t];
+      if (g && !g.none) f = Math.min(f, Math.floor((g.stock || 0) / Math.max(1, needOf(t, g, opts))));
+    }
+    return Math.max(1, f);
+  }
+
+  /* 후보 순서: ① 지금 구성에 있던 부품(손댄 칸 말고는 그대로 두려고) ② 최소 대수를 채우는 것
+   * ③ 판매 0 ④ 다른 추천에서 덜 쓴 것(추천을 서로 다르게) ⑤ 다나와 짝(사진) 있는 것 ⑥ 재고 많은 순
+   * extra.vary 에 든 칸은 ③·④를 바꿔 '안 쓴 것'을 먼저 — '다른 조합' 추천에서 램·케이스·쿨러를 바꾸려고 */
+  function candidateSorter(t, opts, floor, extra) {
+    const prefer = extra.prefer, used = extra.used, vary = extra.vary && extra.vary.has(t);
+    const k = (g) => {
+      const dead = (g.sales || 0) > 0 ? 1 : 0, u = used ? Math.min(1, used.get(g.key) || 0) : 0;
+      return [
+        prefer && prefer.has(g.key) ? 0 : 1,
+        Math.floor((g.stock || 0) / Math.max(1, needOf(t, g, opts))) >= floor ? 0 : 1,
+        vary ? u : dead,
+        vary ? dead : used ? used.get(g.key) || 0 : 0,
+        g.danawa ? 0 : 1, // 사진·스펙이 있는 쪽
+      ];
+    };
+    return (a, b) => {
+      const ka = k(a), kb = k(b);
+      for (let i = 0; i < ka.length; i++) if (ka[i] !== kb[i]) return ka[i] - kb[i];
+      return compareRank(a, b);
+    };
+  }
+
+  // extra: { prefer: Set(묶음 key) — 그대로 두고 싶은 부품, used: Map(key→횟수) — 다른 추천에 쓰인 횟수,
+  //          vary: Set(칸) — 판매 0 보다 '안 쓴 부품'을 먼저 고를 칸 }
+  function autoBuild(cpuGroup, groups, locked, options, extra) {
     const opts = { ...DEFAULT_OPTS, ...(options || {}) };
+    extra = extra || {};
     const base = { cpu: cpuGroup };
     for (const t of ORDER) if (locked && locked[t]) base[t] = locked[t];
     const free = ORDER.filter((t) => !base[t]);
+    const floor = floorOf(base, opts);
     const cand = {};
     for (const t of free) {
-      cand[t] = groups.filter((g) => g.type === t && g.stock >= needOf(t, g, opts) && compatible(t, g, base, opts).ok).sort(compareRank).slice(0, 60);
+      cand[t] = groups.filter((g) => g.type === t && g.stock >= needOf(t, g, opts) && compatible(t, g, base, opts).ok)
+        .sort(candidateSorter(t, opts, floor, extra)).slice(0, 60);
     }
     let budget = 40000, deepest = 0, partial = { ...base };
     function dfs(i, cur) {
       if (i > deepest) { deepest = i; partial = cur; }
       if (i === free.length) return cur;
       const t = free[i];
-      for (const g of cand[t]) {
+      let list = cand[t];
+      if (t === 'ram' || t === 'ssd') {
+        const want = capPlan(cur, opts)[t];
+        if (want && want.length > 1) {
+          const capOf = t === 'ram' ? ramTotal : (g) => (g.spec || {}).capGB;
+          const pos = (g) => { const k = want.indexOf(capOf(g)); return k < 0 ? 99 : k; };
+          const pref = (g) => (extra.prefer && extra.prefer.has(g.key) ? 0 : 1);
+          const short = (g) => (Math.floor((g.stock || 0) / Math.max(1, needOf(t, g, opts))) >= floor ? 0 : 1);
+          const fresh = (g) => (extra.vary && extra.vary.has(t) && extra.used ? Math.min(1, extra.used.get(g.key) || 0) : 0);
+          list = list.slice().sort((a, b) => pref(a) - pref(b) || short(a) - short(b) || fresh(a) - fresh(b) || pos(a) - pos(b));
+        }
+      }
+      for (const g of list) {
         if (--budget < 0) return null;
         if (!compatible(t, g, cur, opts).ok) continue;
         const res = dfs(i + 1, { ...cur, [t]: g });
@@ -706,6 +790,80 @@
     const done = dfs(0, base);
     if (done) return { build: done, failedType: null };
     return { build: partial, failedType: free[deepest] || null };
+  }
+
+  // 그래픽카드 '모델' — 같은 칩이라도 메모리가 다르면 다른 상품(5060 Ti 8GB ≠ 16GB)
+  function gpuModelKey(g) {
+    if (!g || g.none) return 'none';
+    const s = g.spec || {};
+    return s.model ? `${s.model}-${s.vram || ''}` : g.key;
+  }
+  function buildSig(build) { return ORDER.map((t) => (build[t] ? build[t].key : '')).join('|'); }
+
+  /* 추천 구성 여러 개(기본 10개) — ① 베스트 ② 다른 조합 2개: 같은 그래픽카드에 램·케이스·쿨러를 안 쓴 것으로
+   * ③ 그래픽카드 모델마다 하나(급 범위 안, 최소 대수를 채우는 모델만) ④ 내장그래픽(보급·중급 CPU).
+   * 앞 추천에 쓴 부품은 뒤로 미뤄 서로 다르게 한다. 각 추천은 따로 최대 대수를 센다(구성마다 따로 최대). */
+  const VARY = new Set(['ram', 'case', 'cooler']);
+  function recommend(cpuGroup, groups, locked, options, max) {
+    const opts = { ...DEFAULT_OPTS, ...(options || {}) };
+    locked = locked || {};
+    max = max || 10;
+    const out = [], seen = new Set(), used = new Map();
+    const add = (res, kind) => {
+      if (res.failedType) return false;
+      const sig = buildSig(res.build);
+      if (seen.has(sig) || out.length >= max) return false;
+      seen.add(sig);
+      for (const t of ORDER) { const g = res.build[t]; if (g && !locked[t] && !g.none) used.set(g.key, (used.get(g.key) || 0) + 1); }
+      const u = countUnits(res.build, opts);
+      const dead = ORDER.filter((t) => res.build[t] && !res.build[t].none && !(res.build[t].sales > 0)).length;
+      out.push({ ...res, ...u, kind, dead, title: makeTitle(res.build, opts) });
+      return true;
+    };
+    const best = autoBuild(cpuGroup, groups, locked, opts);
+    if (best.failedType) {
+      const u = countUnits(best.build, opts);
+      return [{ ...best, ...u, kind: 'best', dead: 0, title: makeTitle(best.build, opts) }];
+    }
+    add(best, 'best');
+    const gpuLock = locked.gpu || best.build.gpu;
+    const mixes = (n) => {
+      for (let i = 0; i < n && out.length < max; i++) {
+        const r = autoBuild(cpuGroup, groups, { ...locked, gpu: gpuLock }, opts, { used, vary: VARY });
+        if (!add(r, 'mix')) break;
+      }
+    };
+    if (locked.gpu) { mixes(max); return out; }
+    mixes(2);
+    const base = { cpu: cpuGroup };
+    for (const t of ORDER) if (locked[t]) base[t] = locked[t];
+    const floor = floorOf(base, opts);
+    const sorter = candidateSorter('gpu', opts, floor, {});
+    const byModel = new Map();
+    for (const g of groups.filter((x) => x.type === 'gpu' && x.stock >= 1 && compatible('gpu', x, base, opts).ok).sort(sorter)) {
+      const k = gpuModelKey(g);
+      if (!byModel.has(k)) byModel.set(k, []);
+      byModel.get(k).push(g);
+    }
+    byModel.delete(gpuModelKey(best.build.gpu));
+    // 재고가 최소 대수에 못 미치는 모델은 추천하지 않는다(바꾸기에서는 고를 수 있음)
+    for (const [k, list] of byModel) if (!list.some((g) => g.stock >= floor)) byModel.delete(k);
+    const cpuSpecs = cpuGroup.spec || {};
+    const wantIgpu = cpuSpecs.igpu && (cpuSpecs.tier || 9) <= 2 && best.build.gpu && !best.build.gpu.none;
+    const gpuCards = [];
+    for (const list of byModel.values()) {
+      if (out.length + (wantIgpu ? 1 : 0) >= max) break;
+      for (const g of list.slice(0, 3)) {
+        const r = autoBuild(cpuGroup, groups, { ...locked, gpu: g }, opts, { used });
+        if (add(r, 'gpu')) { gpuCards.push(out[out.length - 1]); break; }
+      }
+    }
+    if (wantIgpu) add(autoBuild(cpuGroup, groups, { ...locked, gpu: NONE_GPU }, opts, { used }), 'igpu');
+    if (out.length < max) mixes(max - out.length);
+    // 순서: 베스트 → 다른 조합(같은 그래픽카드) → 그래픽카드 급 낮은 순(내장그래픽 먼저)
+    const score = (x) => (x.build.gpu && x.build.gpu.none ? 0 : ((x.build.gpu && x.build.gpu.spec) || {}).score || 9);
+    const rank = (x) => (x.kind === 'best' ? 0 : x.kind === 'mix' ? 1 : 2);
+    return out.sort((a, b) => rank(a) - rank(b) || (rank(a) === 2 ? score(a) - score(b) || b.units - a.units : 0));
   }
 
   function countUnits(build, options) {
@@ -869,12 +1027,26 @@
     const code = g.danawa && g.danawa.erpCode && g.codes.find((c) => c.code === g.danawa.erpCode);
     return (code || g.codes[0] || { name: g.name }).name || g.name || '';
   }
+  /* 다나와 짝이 없는 이름만 — 썸네일 규칙이 못 걷는 사내 표기를 먼저 걷는다.
+   * (썸네일은 쿨러·파워를 안 그려서 'CPU쿨러'·'수냉쿨러'·'(BLACK)' 을 모르고, PC4-25600 을 DDR5 로 바꾼다) */
+  const PC_SPEED = { 'PC4-19200': 'DDR4-2400', 'PC4-21300': 'DDR4-2666', 'PC4-23400': 'DDR4-2933', 'PC4-25600': 'DDR4-3200', 'PC5-38400': 'DDR5-4800', 'PC5-44800': 'DDR5-5600', 'PC5-51200': 'DDR5-6400' };
+  function preCleanErp(raw) {
+    let s = str(raw).replace(/[#＃]\s*$/, '').trim();
+    s = s.replace(/^(?:(?:DESK|NOTE|DACE|CASE|CPU쿨러|타워쿨러|공랭쿨러|수냉쿨러|수랭쿨러|POWER|RAM|VGA|SSD|메인보드)\s+)+/i, '');
+    s = s.replace(/\b(DDR[45])\s+(\d+\s*GB)\s+(PC[45]-\d{5})\b/i, (all, d, cap, pc) => `${PC_SPEED[pc.toUpperCase()] || d} ${cap}`);
+    s = s.replace(/\b(PC[45]-\d{5})\b/gi, (pc) => PC_SPEED[pc.toUpperCase()] || pc);
+    s = s.replace(/\(\s*\d+\s*GB\s*[xX×]\s*1\s*\)/g, ' ');
+    s = s.replace(/\(?\s*(\d+)\s*GB\s*[*xX×]\s*2\s*\)?/g, (all, n) => ` ${Number(n) * 2}GB(${n}GBx2) `);
+    s = s.replace(/\(\s*(?:수입|벌크|정품|병행|수입-벌크|멀티팩)\s*\)|(?<=[)\s])(?:수입|벌크)(?=\s|$)/g, ' ');
+    s = s.replace(/\(\s*BLACK\s*\)/gi, '(블랙)').replace(/\(\s*WHITE\s*\)/gi, '(화이트)');
+    return s.replace(/\s+/g, ' ').trim();
+  }
   // 데스크탑썸네일 resolvePart 와 같은 결과: CPU 정식 표기 / 다나와 이름(유통사·포장 제거) / 램·SSD 총용량
   function displayName(type, g, options) {
     if (!g) return '';
     if (g.none) return '내장그래픽';
     const opts = { ...DEFAULT_OPTS, ...(options || {}) };
-    const raw = erpNameOf(g);
+    const raw = g.danawa ? erpNameOf(g) : preCleanErp(erpNameOf(g));
     const hit = g.danawa && g.danawa.name ? THUMB.cleanDanawaName(g.danawa.name) : '';
     if (type === 'cpu') {
       // 표기 형식은 썸네일과 같고, 원문은 다나와 이름을 먼저 쓴다(ERP 오기 '라이젠7 9950X3D' 방지)
@@ -913,12 +1085,33 @@
     const cpu = build.cpu && build.cpu.spec;
     parts.push(cpu && cpu.short ? cpu.short : build.cpu ? cleanName(build.cpu.name, 'cpu') : '');
     if (build.gpu) parts.push(gpuLabel(build.gpu));
-    const ram = build.ram && build.ram.spec && build.ram.spec.stickGB ? build.ram.spec.stickGB * 2 : opts.ramGB;
-    parts.push(`${ram}GB`);
-    const ssd = build.ssd && build.ssd.spec && build.ssd.spec.capGB ? build.ssd.spec.capGB : opts.ssdGB;
-    parts.push(capLabel(ssd));
+    const plan = capPlan(build, opts);
+    const ram = build.ram && build.ram.spec && build.ram.spec.stickGB ? build.ram.spec.stickGB * 2 : plan.ram ? plan.ram[0] : null;
+    if (ram) parts.push(`${ram}GB`);
+    const ssd = build.ssd && build.ssd.spec && build.ssd.spec.capGB ? build.ssd.spec.capGB : plan.ssd ? plan.ssd[0] : null;
+    if (ssd) parts.push(capLabel(ssd));
     return parts.filter(Boolean).join(' / ');
   }
+  const THUMB_ROWS = [{ key: 'gpu', label: 'GPU' }, { key: 'ssd', label: 'SSD' }, { key: 'ram', label: 'MEMORY' }, { key: 'mb', label: 'M/B' }, { key: 'cpu', label: 'CPU' }];
+  function thumbRows(build, options, nameOf) {
+    const rows = [];
+    for (const { key, label } of THUMB_ROWS) {
+      const g = build && build[key];
+      if (!g || g.none) continue;
+      rows.push({ key, label, text: nameOf ? nameOf(key, g) : displayName(key, g, options) });
+    }
+    return rows;
+  }
+  // 대표이미지 파일 이름 — 썸네일 summarize 와 같은 꼴: 9800X3D_RTX5070Ti_32GB
+  function thumbFileName(build, options) {
+    const bits = [];
+    const cpu = build.cpu && THUMB.formatCpuName((build.cpu.danawa && build.cpu.danawa.name) || erpNameOf(build.cpu));
+    if (cpu) bits.push(cpu.model);
+    if (build.gpu && !build.gpu.none) bits.push(gpuLabel(build.gpu).replace(/\s+/g, ''));
+    if (build.ram && build.ram.spec && build.ram.spec.stickGB) bits.push(`${build.ram.spec.stickGB * 2}GB`);
+    return bits.join('_').replace(/[^A-Za-z0-9_.-]/g, '') || 'build';
+  }
+
   function search(groups, type, query) {
     const squash = (v) => String(v || '').toLowerCase().replace(/[\s\-_/().,]/g, '');
     const q = String(query || '').trim();
@@ -933,8 +1126,9 @@
 
   return {
     TYPES, ORDER, TYPE_LABEL, CATALOG_SLUG, DEFAULT_OPTS, NONE_GPU, GEN_TABLE, GPU_RANGE,
-    parseCSV, csvObjects, loadWorkbook, attachCatalog, deriveSpecs, compatible, autoBuild, countUnits,
-    needOf, displayName, makeTitle, gpuLabel, capLabel, rankKey, compareRank, search, cleanName,
+    parseCSV, csvObjects, loadWorkbook, attachCatalog, deriveSpecs, compatible, autoBuild, recommend, countUnits,
+    needOf, displayName, makeTitle, gpuLabel, capLabel, rankKey, compareRank, search, cleanName, buildSig, capPlan,
+    thumbRows, thumbFileName, THUMB_ROWS,
     thumbNames: THUMB,
   };
 });

@@ -175,7 +175,7 @@ function specOf(type, name, chip, danawaSpec) {
 
 test('스펙: CPU 플랫폼·급·내장그래픽·TDP', () => {
   const a = specOf('cpu', 'DESK CPU AMD 라이젠7-6세대 9800X3D (그래니트 릿지) #', '라이젠7 9800X3D');
-  assert.equal(a.platform, 'r9000'); assert.equal(a.socket, 'AM5'); assert.equal(a.tier, 3); assert.equal(a.igpu, true); assert.equal(a.tdp, 120);
+  assert.equal(a.platform, 'r9000'); assert.equal(a.socket, 'AM5'); assert.equal(a.tier, 4); // 라이젠7 X3D = 게이밍 최상급 assert.equal(a.igpu, true); assert.equal(a.tdp, 120);
   const b = specOf('cpu', 'DESK CPU intel i5-14400F #', 'i5-14400F');
   assert.equal(b.platform, 'i14'); assert.equal(b.tier, 2); assert.equal(b.igpu, false); assert.equal(b.tdp, 65);
   const c = specOf('cpu', 'DESK AMD 라이젠5-5세대 7500F (라파엘) #', '라이젠5 7500F');
@@ -281,7 +281,7 @@ test('호환: 램 — DDR 일치, 2개로 총 용량, 코어울트라 미지원'
   assert.equal(ok('ram', d4, { cpu: CPU7800(), mb }), false);
   assert.equal(ok('ram', d5, { cpu: CPU7800(), mb }), true);
   assert.equal(ok('ram', kit, { cpu: CPU7800(), mb }), true);
-  assert.equal(ok('ram', big, { cpu: CPU7800(), mb }), false);
+  assert.equal(ok('ram', big, { cpu: CPU7800(), mb }, O({ ramGB: 32 })), false);
   assert.equal(ok('ram', big, { cpu: CPU7800(), mb }, O({ ramGB: 64 })), true);
   const noUltra = part('ram', 'X DDR5-6000 (16GB)', { spec: '데스크탑용 / DDR5 / 6000MHz / 코어울트라 미지원' });
   assert.equal(ok('ram', noUltra, { cpu: CPU225() }), false);
@@ -328,7 +328,7 @@ test('호환: 쿨러 — 소켓·TDP·높이, 정품쿨러는 65W까지', () => 
   assert.equal(ok('cooler', ag, { cpu: CPU9800(), case: CASE_MINI() }), false); // 159 > 150
 });
 
-test('호환: 파워 — 권장 이상 +300W 이하, 내장그래픽 400~800W', () => {
+test('호환: 파워 — 권장 이상 +300W 이하(보급 카드는 +200W), 내장그래픽 400~700W', () => {
   const g = part('gpu', 'X RTX 5070 Ti 16GB', { spec: 'RTX 5070 Ti / 750W 이상 / 가로(길이): 304mm' });
   const psu = (w) => part('psu', `POWER 테스트 ${w}W`, { chip: `${w}W` });
   assert.equal(ok('psu', psu(700), { cpu: CPU9800(), gpu: g }), false);
@@ -336,6 +336,10 @@ test('호환: 파워 — 권장 이상 +300W 이하, 내장그래픽 400~800W', 
   assert.equal(ok('psu', psu(1100), { cpu: CPU9800(), gpu: g }), false);
   assert.equal(ok('psu', psu(500), { cpu: CPU9800(), gpu: SB.NONE_GPU }), true);
   assert.equal(ok('psu', psu(1000), { cpu: CPU9800(), gpu: SB.NONE_GPU }), false);
+  assert.equal(ok('psu', psu(750), { cpu: CPU9800(), gpu: SB.NONE_GPU }), false);
+  const g5060 = part('gpu', 'X RTX 5060 8GB', { spec: 'RTX 5060 / 550W 이상' });
+  assert.equal(ok('psu', psu(750), { cpu: CPU7800(), gpu: g5060 }), true);
+  assert.equal(ok('psu', psu(800), { cpu: CPU7800(), gpu: g5060 }), false); // 보급 카드에 +250W 는 과함
   const tfx = part('psu', 'POWER FSP TFX 정격300W', { chip: '300W' });
   assert.equal(ok('psu', tfx, { case: CASE_ATX() }), false);
 });
@@ -499,13 +503,28 @@ test('상품명: 다나와 짝이 없으면 데스크탑썸네일 원문 정리�
     ['mb', '메인보드 ASRock B760 Pro RS D5 디앤디컴', 1],
     ['case', 'DESK CASE NZXT H510 FLOW 블랙 #', 1],
   ];
+  // 썸네일이 못 걷는 포장 괄호(수입-벌크)만 더 걷는다 — 다나와 짝이 있을 때와 같은 모양이 되도록
+  const extra = (text) => text.replace(/\s*\((?:수입|벌크|정품|병행|수입-벌크|멀티팩)\)/g, '');
   for (const [type, erpName, qty] of cases) {
     const thumb = ThumbMatcher.resolvePart(type, erpName, qty, {});
     const { groups } = loadOne(type, erpName);
     SB.deriveSpecs(groups);
     const g = groups.find((x) => x.type === type);
-    assert.equal(SB.displayName(type, g, O()), thumb.text, erpName);
+    assert.equal(SB.displayName(type, g, O()), extra(thumb.text), erpName);
   }
+});
+
+test('상품명: 썸네일이 안 다루는 사내 표기(쿨러·파워 접두어, PC4 속도, (BLACK), 16GB*2)도 정리', () => {
+  const name = (type, erpName) => {
+    const { groups } = loadOne(type, erpName);
+    SB.deriveSpecs(groups);
+    return SB.displayName(type, groups.find((x) => x.type === type), O());
+  };
+  assert.equal(name('cooler', 'CPU쿨러 리안리 GALAHAD AIO 240 UNI FAN SL Edition (BLACK) #'), '리안리 GALAHAD AIO 240 UNI FAN SL Edition (블랙)');
+  assert.equal(name('cooler', '수냉쿨러 에너맥스 LIQMAX III ARGB 360 블랙 #'), '에너맥스 LIQMAX III ARGB 360 블랙');
+  assert.equal(name('case', 'DESK DACE 리안리 LANCOOL 215 블랙 #'), '리안리 LANCOOL 215 블랙');
+  assert.equal(name('ram', '삼성 DDR4 8GB PC4-25600 (8GB x 1)'), '삼성 DDR4-3200 (16GB(8GBx2))');
+  assert.equal(name('ram', 'PNY XLR8 Gaming DDR5-6000 CL36 (16GB*2)수입'), 'PNY XLR8 Gaming DDR5-6000 CL36 (32GB(16GBx2))');
 });
 
 test('상품명: CPU — 썸네일 정식 표기, ERP 오기는 다나와 이름으로 바로잡고 PRO 는 살림', () => {
@@ -528,4 +547,104 @@ test('검색: 코드·상품명, 띄어쓰기·대소문자 무시', () => {
   assert.equal(SB.search(groups, 'ssd', 'kp 270')[0].name.includes('KP270'), true);
   assert.equal(SB.search(groups, 'cpu', '9800x3d').length, 1);
   assert.equal(SB.search(groups, 'cpu', '').length, 1);
+});
+
+/* ---------- 균형(어색한 조합 막기) ---------- */
+test('균형: 보급·중급 CPU에 최상급 X870E 보드, 인텔 K 아닌 CPU에 Z 보드는 제외', () => {
+  const x870e = part('mb', '메인보드 ASRock X870E Nova WiFi #', { spec: 'AMD(소켓AM5) / AMD X870E / DDR5 / ATX (30.5x24.4cm)' });
+  const b850 = part('mb', '메인보드 ASRock B850 Pro-A WiFi #', { spec: 'AMD(소켓AM5) / AMD B850 / DDR5 / ATX (30.5x24.4cm)' });
+  const cpu9600 = part('cpu', 'DESK CPU AMD 라이젠5-6세대 9600X (그래니트 릿지) #', { chip: '라이젠5 9600X' });
+  assert.equal(ok('mb', x870e, { cpu: cpu9600 }), false);
+  assert.equal(ok('mb', b850, { cpu: cpu9600 }), true);
+  assert.equal(ok('mb', x870e, { cpu: CPU9800() }), true);
+  const z790 = part('mb', '메인보드 ASUS PRIME Z790-P D5 #', { spec: 'Intel(소켓1700) / Intel Z790 / DDR5 / ATX (30.5x24.4cm)' });
+  const k = part('cpu', 'DESK CPU intel i5-14600K #', { chip: 'i5-14600K' });
+  assert.equal(ok('mb', z790, { cpu: CPU14400F() }), false);
+  assert.equal(ok('mb', z790, { cpu: k }), true);
+});
+
+test('균형: 쿨러 — 최대 전력 85%, 최상급 CPU에 약한 공랭, 보급 CPU에 수랭, 중급 CPU에 360 수랭', () => {
+  const air = (tdp) => part('cooler', `CPU쿨러 테스트 ${tdp}W #`, { chip: '공랭쿨러', spec: `CPU 쿨러 / 공랭 / TDP: ${tdp}W / 인텔 소켓: LGA1851, LGA1700 / AMD 소켓: AM5, AM4 / 높이: 155mm` });
+  const aio = (mm) => part('cooler', `수냉쿨러 테스트 ${mm} #`, { chip: '수랭쿨러', spec: `CPU 쿨러 / 수랭 / 라디에이터: ${mm}mm / TDP: 300W / 인텔 소켓: LGA1851, LGA1700 / AMD 소켓: AM5, AM4` });
+  const i9 = part('cpu', 'DESK CPU intel i9-14900K #', { chip: 'i9-14900K', spec: '인텔(소켓1700) / PBP-MTP: 125-253W' });
+  assert.equal(ok('cooler', air(200), { cpu: i9 }), false);   // 253W × 0.85 = 215W
+  assert.equal(ok('cooler', air(230), { cpu: i9 }), true);
+  assert.equal(ok('cooler', air(160), { cpu: CPU9800() }), false); // 최상급엔 200W 이상 공랭
+  assert.equal(ok('cooler', air(220), { cpu: CPU9800() }), true);
+  const r5600 = part('cpu', 'DESK CPU AMD 라이젠5 5600 #', { chip: '라이젠5 5600' });
+  assert.equal(ok('cooler', aio(240), { cpu: r5600 }), false);  // 보급 CPU에 수랭
+  assert.equal(ok('cooler', aio(360), { cpu: CPU14400F() }), false); // 중급 CPU에 360
+  assert.equal(ok('cooler', aio(240), { cpu: CPU14400F() }), true);
+});
+
+test('용량 자동: 그래픽카드 급에 맞춰 램·SSD (첫 값이 선호), 고정하면 그 값만', () => {
+  const gpu = (n, sp) => part('gpu', n, { spec: sp });
+  const p = (g, over) => SB.capPlan({ gpu: g }, O(over));
+  assert.deepEqual(p(SB.NONE_GPU), { ram: [16, 32], ssd: [500, 1000] });
+  assert.deepEqual(p(gpu('X RTX 5060 8GB', 'RTX 5060 / 550W 이상')), { ram: [16, 32], ssd: [500, 1000] });
+  assert.deepEqual(p(gpu('X RTX 5070 12GB', 'RTX 5070 / 650W 이상')), { ram: [32, 48, 16], ssd: [1000, 2000] });
+  assert.deepEqual(p(gpu('X RTX 5070 Ti 16GB', 'RTX 5070 Ti / 750W 이상')), { ram: [32, 48, 64], ssd: [2000, 1000] });
+  assert.deepEqual(p(gpu('X RTX 5090 32GB', 'RTX 5090 / 1000W 이상')), { ram: [64, 48, 32], ssd: [2000, 1000] });
+  assert.deepEqual(p(SB.NONE_GPU, { ramGB: 32, ssdGB: 1000 }), { ram: [32], ssd: [1000] });
+});
+
+test('최소 대수: 판매 0이라도 최소 대수를 못 채우면 뒤로', () => {
+  const groups = shop();
+  const cpu = groups[0];
+  assert.match(SB.autoBuild(cpu, groups, {}, O({ minUnits: 5 })).build.mb.name, /B850 Pro-A/); // 8대 ≥ 5
+  assert.match(SB.autoBuild(cpu, groups, {}, O({ minUnits: 10 })).build.mb.name, /B850M DS3H/); // 8대 < 10 → 판매 있어도 30개짜리
+});
+
+test('추천: 베스트 + 다른 조합(램·케이스·쿨러) + 그래픽카드 모델마다, 서로 다른 구성', () => {
+  const groups = shop();
+  groups.push(part('gpu', 'DESK VGA GIGABYTE 지포스 RTX 5070 Ti WINDFORCE OC 16GB #', { stock: 40, sales: 0, spec: 'RTX 5070 Ti / 750W 이상 / 가로(길이): 300mm' }));
+  // 판매 0 케이스가 둘 — 추천마다 덜 쓴 쪽으로 바뀌어야 함(판매 0 우선은 그대로)
+  for (const n of ['앱코 U30 (블랙)', '마이크로닉스 WIZMAX 빅타워 (블랙)']) groups.push(part('case', `DESK CASE ${n} #`, { stock: 30, sales: 0, spec: 'ATX 케이스 / 지원보드규격: ATX, M-ATX, M-ITX / VGA 길이: 380mm / CPU쿨러 높이: 165mm / 미들타워 / 지원파워규격: 표준-ATX' }));
+  const recs = SB.recommend(groups[0], groups, {}, O());
+  assert.equal(recs[0].kind, 'best');
+  assert.equal(new Set(recs.map((r) => SB.buildSig(r.build))).size, recs.length); // 같은 구성 두 번 없음
+  const gpus = new Set(recs.map((r) => r.build.gpu.spec.model));
+  assert.ok(gpus.has('RTX5070TI') && gpus.has('RX9070XT'));
+  const cases = new Set(recs.map((r) => r.build.case.key));
+  assert.ok(cases.size >= 2, '케이스도 바뀐 추천이 있어야 함');
+  assert.ok(new Set(recs.map((r) => r.build.ram.key)).size >= 2, '램도 바뀐 추천(다른 조합)이 있어야 함');
+  assert.equal(recs[1].kind, 'mix'); // 베스트 다음은 같은 그래픽카드의 다른 조합
+  assert.equal(recs[1].build.gpu, recs[0].build.gpu);
+  for (const r of recs) {
+    assert.equal(r.failedType, null);
+    assert.equal(r.units, SB.countUnits(r.build, O()).units);
+    for (const t of SB.ORDER) assert.ok(SB.compatible(t, r.build[t], Object.fromEntries(Object.entries(r.build).filter(([k]) => k !== t)), O()).ok, `${r.kind} ${t}`);
+  }
+});
+
+test('추천: 고정한 칸은 모든 추천에서 그대로', () => {
+  const groups = shop();
+  const fixedMb = groups[1];
+  const recs = SB.recommend(groups[0], groups, { mb: fixedMb }, O());
+  assert.ok(recs.length >= 1);
+  for (const r of recs) assert.equal(r.build.mb, fixedMb);
+});
+
+test('대표이미지: 썸네일 줄(GPU·SSD·MEMORY·M/B·CPU)과 파일 이름, 내장그래픽이면 GPU 줄 없음', () => {
+  const groups = shop();
+  const b = SB.autoBuild(groups[0], groups, {}, O()).build;
+  assert.deepEqual(SB.thumbRows(b, O()).map((r) => r.label), ['GPU', 'SSD', 'MEMORY', 'M/B', 'CPU']);
+  assert.deepEqual(SB.thumbRows(b, O(), (t) => `이름-${t}`).map((r) => r.text), ['이름-gpu', '이름-ssd', '이름-ram', '이름-mb', '이름-cpu']);
+  assert.equal(SB.thumbFileName(b, O()), '9800X3D_RX9070XT_32GB');
+  const igpu = { ...b, gpu: SB.NONE_GPU };
+  assert.deepEqual(SB.thumbRows(igpu, O()).map((r) => r.label), ['SSD', 'MEMORY', 'M/B', 'CPU']);
+});
+
+test('대표이미지: stock-build.html 의 렌더 부분이 데스크탑 썸네일과 한 글자도 다르지 않음', () => {
+  const thumb = fs.readFileSync(path.join(__dirname, '../plugins/desktop-thumbnail.html'), 'utf8').replace(/\r\n/g, '\n');
+  const mine = fs.readFileSync(path.join(__dirname, '../plugins/stock-build.html'), 'utf8').replace(/\r\n/g, '\n');
+  const start = 'const W = 1000, H = 1000;', end = 'const r = (n) => Math.round(Number(n) * 100) / 100;';
+  const a = thumb.indexOf(start), b = thumb.indexOf(end, a) + end.length;
+  assert.ok(a > 0 && b > a);
+  const m1 = mine.indexOf('/* <<<THUMB_RENDER>>> */\n') + '/* <<<THUMB_RENDER>>> */\n'.length;
+  const m2 = mine.indexOf('\n/* <<<THUMB_RENDER_END>>> */');
+  assert.ok(m1 > 30 && m2 > m1);
+  assert.ok(mine.slice(m1, m2) === thumb.slice(a, b), '렌더 부분이 달라졌어요 — desktop-thumbnail.html 에서 다시 옮기세요');
+  const oswald = thumb.split('\n').find((l) => l.startsWith("@font-face{font-family:'Oswald'"));
+  assert.ok(oswald && mine.includes(oswald), 'Oswald 폰트 줄이 같아야 함');
 });
